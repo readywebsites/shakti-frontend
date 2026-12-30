@@ -1,0 +1,27 @@
+# Python virtual environments
+backend/.venv/
+backend/venv/
+backend/env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local database and secrets
+backend/db.sqlite3
+backend/.env
+
+# Frontend
+node_modules/
+dist/
+
+# Local environment
+.env
+*.mp4
+Add-Content .gitignore "`nbackend/`nblender/`n"
+backend/
+blender/
+
+
+public/models/backup/
+
