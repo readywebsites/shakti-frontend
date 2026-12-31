@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #070708;
-  --color-foreground: #f5f3ee;
-  --color-muted: #8c8a85;
-  --color-accent: #c9a96e;
-  --color-accent-light: #e2cb9f;
+  --color-background: #0b0908;
+  --color-foreground: #faf7f2;
+  --color-muted: #9b958d;
+  --color-accent: #e2ba70;
+  --color-accent-light: #f2d8a7;
   --font-sans: "Plus Jakarta Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-display: "Cormorant Garamond", "Didot", "Bodoni MT", Georgia, serif;
 }
 
 @layer base {
   html {
-    scroll-padding-top: 100px;
+    scroll-padding-top: 88px;
     background-color: var(--color-background);
     color: var(--color-foreground);
   }
@@ -25,46 +25,52 @@
     -moz-osx-font-smoothing: grayscale;
   }
   ::selection {
-    background-color: rgba(201, 169, 110, 0.3);
+    background-color: rgba(226, 186, 112, 0.32);
     color: #ffffff;
   }
 }
 
-/* 3D Perspective & Depth Utilities */
-.perspective-1000 {
-  perspective: 1000px;
+/* Native accessible modal dialog scroll containment & backdrop */
+dialog.shakti-dialog:modal {
+  overscroll-behavior: contain;
 }
 
-.perspective-1500 {
-  perspective: 1500px;
+dialog.shakti-dialog::backdrop {
+  background: rgba(6, 5, 4, 0.84);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
-.preserve-3d {
-  transform-style: preserve-3d;
+/* Subtle non-intrusive form validation after user interaction */
+input:user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: rgba(255, 138, 120, 0.72);
 }
 
-.backface-hidden {
-  backface-visibility: hidden;
+/* Canonical screen-reader-only helper (keeps honeypot & SR hints accessible) */
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
 }
 
 /* Luxury Cinematic Grain Overlay */
 .cinematic-grain {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 0);
   background-size: 24px 24px;
 }
 
-/* Subtle Gold Glow */
-.gold-glow {
-  box-shadow: 0 0 60px -15px rgba(201, 169, 110, 0.25);
-}
-
-.clip-text {
-  -webkit-background-clip: text;
-  color: transparent;
-}
-
 /* Lenis Smooth Scroll */
-html.lenis, html.lenis body {
+html.lenis,
+html.lenis body {
   height: auto;
 }
 
@@ -84,20 +90,27 @@ html.lenis, html.lenis body {
   pointer-events: none;
 }
 
-/* Custom Scrollbar */
+/* Respect reduced motion cleanly without breaking instant final state */
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation-duration: 6s;
+  }
+}
+
+/* Minimal dark luxury scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #070708;
+  background: #0b0908;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(201, 169, 110, 0.35);
+  background: rgba(226, 186, 112, 0.35);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(201, 169, 110, 0.65);
+  background: rgba(226, 186, 112, 0.65);
 }

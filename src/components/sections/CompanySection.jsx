@@ -14,10 +14,10 @@ import {
   Building,
 } from 'lucide-react';
 import {
-  COMPANY_INFO,
+  COMPANY_INFO as DEFAULT_COMPANY_INFO,
   DEVELOPMENT_PROCESS,
-  LEADERSHIP,
-  MILESTONES,
+  LEADERSHIP as DEFAULT_LEADERSHIP,
+  MILESTONES as DEFAULT_MILESTONES,
   STORY_TIMELINE,
   STRENGTHS,
 } from '../../data/shaktiProfile';
@@ -27,9 +27,18 @@ const STRENGTH_ICONS = [Building, TrendingUp, Lightbulb, Users, Layers, RefreshC
 
 /**
  * Complete Company / About section derived verbatim from Shakti Corporation PDF
- * pages 01, 03, 04, 05, 06, 07, and 08.
+ * pages 01, 03, 04, 05, 06, 07, and 08 — dynamically hydrated from Django API
+ * when VITE_API_BASE_URL is configured.
  */
-const CompanySection = () => {
+const CompanySection = ({
+  companyInfo = DEFAULT_COMPANY_INFO,
+  milestones = DEFAULT_MILESTONES,
+  leadership = DEFAULT_LEADERSHIP,
+  testimonials = [],
+}) => {
+  const COMPANY_INFO = companyInfo;
+  const MILESTONES = milestones;
+  const LEADERSHIP = leadership;
   return (
     <section
       id="company"
@@ -299,6 +308,45 @@ const CompanySection = () => {
             </div>
           </div>
         </div>
+
+        {/* 7. LIVE TESTIMONIALS (Rendered only when Django API returns active records) */}
+        {testimonials.length > 0 && (
+          <div>
+            <p className="text-[10px] tracking-[0.36em] uppercase text-[#e2ba70] mb-3">
+              07 — Client Voices
+            </p>
+            <h3 className="font-display text-3xl sm:text-5xl font-light text-[#fffaf2] leading-tight mb-10">
+              Trusted Across Gujarat
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {testimonials.map((t) => (
+                <blockquote
+                  key={t.id}
+                  className="bg-[#15110e] border border-[#e2ba70]/20 rounded-sm p-6 flex flex-col justify-between"
+                >
+                  <div>
+                    <p className="text-xs tracking-[0.18em] text-[#e2ba70] mb-3" aria-label={`Rated ${t.rating} out of 5 stars`}>
+                      {'★'.repeat(Math.max(1, Math.min(5, Number(t.rating) || 5)))}
+                    </p>
+                    <p className="text-sm text-white/85 font-light italic leading-relaxed">
+                      &ldquo;{t.review}&rdquo;
+                    </p>
+                  </div>
+                  <footer className="mt-5 pt-3 border-t border-white/10">
+                    <p className="font-display text-xl text-[#f5d48e] leading-none">
+                      {t.customer_name}
+                    </p>
+                    {t.designation && (
+                      <p className="text-[10px] tracking-[0.2em] uppercase text-white/55 mt-1">
+                        {t.designation}
+                      </p>
+                    )}
+                  </footer>
+                </blockquote>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

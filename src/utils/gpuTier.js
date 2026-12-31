@@ -47,7 +47,6 @@ export function detectGpuProfile() {
   const mem = navigator.deviceMemory || 8;
   const lower = renderer.toLowerCase();
 
-  // Detect CPU/software WebGL renderers or legacy low-end mobile/integrated GPUs
   const isSoftware =
     lower.includes('swiftshader') ||
     lower.includes('llvmpipe') ||
@@ -87,6 +86,8 @@ export function detectGpuProfile() {
 
 /**
  * Returns WebGL quality presets tuned for smooth frame pacing on each GPU tier.
+ * Mobile and low tiers skip the 8 MB HDR download and use the 82 KB JPG equirectangular
+ * environment map instead — preserving sunset sky reflections at ~99% lower bandwidth.
  */
 export function getQualitySettings(tier, isMobile) {
   if (tier === 'low') {
@@ -97,8 +98,10 @@ export function getQualitySettings(tier, isMobile) {
       shadowRadius: 1,
       enableMotes: false,
       enableHedgeBoost: false,
+      enableBollards: false,
       enableClearcoat: false,
-      envIntensity: 0.9,
+      useHdrEnv: false,
+      envIntensity: 0.92,
       anisotropy: 2,
     };
   }
@@ -109,8 +112,10 @@ export function getQualitySettings(tier, isMobile) {
       shadowMapSize: isMobile ? 1024 : 2048,
       shadowRadius: 2.5,
       enableMotes: !isMobile,
-      enableHedgeBoost: true,
-      enableClearcoat: true,
+      enableHedgeBoost: !isMobile,
+      enableBollards: true,
+      enableClearcoat: !isMobile,
+      useHdrEnv: !isMobile,
       envIntensity: 1.15,
       anisotropy: isMobile ? 4 : 8,
     };
@@ -122,8 +127,10 @@ export function getQualitySettings(tier, isMobile) {
     shadowRadius: 3.5,
     enableMotes: true,
     enableHedgeBoost: true,
+    enableBollards: true,
     enableClearcoat: true,
-    envIntensity: 1.25,
+    useHdrEnv: true,
+    envIntensity: 1.28,
     anisotropy: 8,
   };
 }

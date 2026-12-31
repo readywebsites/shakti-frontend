@@ -1,33 +1,32 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Expand, MapPin, X } from 'lucide-react';
-import { projectsData } from '../../data/projects';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, Expand, MapPin, X } from 'lucide-react';
+import { projectsData as DEFAULT_PROJECTS } from '../../data/projects';
 
 const FILTERS = ['All', 'Completed', 'Ongoing', 'Upcoming'];
 
 /**
- * Complete 23-project Shakti Corporation Portfolio (PDF pages 09–34).
- * Uses every project's verified original PDF photograph plus a detail lightbox
- * displaying both primary and secondary PDF views without distortion.
+ * Complete Shakti Corporation Portfolio (23 verified developments + live Django API sync).
+ * Uses a native accessible <dialog> lightbox with closedby="any" + pointer light-dismiss fallback.
  */
-const PortfolioSection = () => {
+const PortfolioSection = ({ projects = DEFAULT_PROJECTS, onOpenEnquiry }) => {
   const [filter, setFilter] = useState('All');
   const [selected, setSelected] = useState(null);
   const [modalView, setModalView] = useState('main');
+  const dialogRef = useRef(null);
 
   const counts = useMemo(
     () => ({
-      All: projectsData.length,
-      Completed: projectsData.filter((p) => p.status === 'Completed').length,
-      Ongoing: projectsData.filter((p) => p.status === 'Ongoing').length,
-      Upcoming: projectsData.filter((p) => p.status === 'Upcoming').length,
+      All: projects.length,
+      Completed: projects.filter((p) => p.status === 'Completed').length,
+      Ongoing: projects.filter((p) => p.status === 'Ongoing').length,
+      Upcoming: projects.filter((p) => p.status === 'Upcoming').length,
     }),
-    []
+    [projects]
   );
 
   const visibleProjects = useMemo(
-    () => (filter === 'All' ? projectsData : projectsData.filter((p) => p.status === filter)),
-    [filter]
+    () => (filter === 'All' ? projects : projects.filter((p) => p.status === filter)),
+    [filter, projects]
   );
 
   const openProject = (project) => {
@@ -36,13 +35,47 @@ const PortfolioSection = () => {
   };
 
   useEffect(() => {
-    if (!selected) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') setSelected(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (selected && !dialog.open) {
+      dialog.showModal();
+    } else if (!selected && dialog.open) {
+      dialog.close();
+    }
   }, [selected]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+
+    const handleClose = () => {
+      dialog.returnValue = '';
+      setSelected(null);
+    };
+    dialog.addEventListener('close', handleClose);
+
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      const onDown = (e) => {
+        pressedOutside = outside(e);
+      };
+      const onUp = (e) => {
+        if (pressedOutside && outside(e)) dialog.close();
+      };
+      dialog.addEventListener('pointerdown', onDown);
+      dialog.addEventListener('pointerup', onUp);
+      return () => {
+        dialog.removeEventListener('close', handleClose);
+        dialog.removeEventListener('pointerdown', onDown);
+        dialog.removeEventListener('pointerup', onUp);
+      };
+    }
+    return () => dialog.removeEventListener('close', handleClose);
+  }, []);
 
   return (
     <section
@@ -54,7 +87,7 @@ const PortfolioSection = () => {
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div>
             <p className="text-[10px] tracking-[0.38em] uppercase text-[#e2ba70] mb-3">
-              07 — Our Projects Portfolio
+              Projects Portfolio
             </p>
             <h2
               id="portfolio-heading"
@@ -63,8 +96,8 @@ const PortfolioSection = () => {
               Shakti Corporation Developments
             </h2>
             <p className="text-sm text-white/65 font-light mt-3 max-w-2xl">
-              Complete archive of 23 projects published in the official Shakti Corporation profile
-              (PDF pages 09–34), across Surat, Bhavnagar, Antroli, and Dahej / Bharuch.
+              Complete archive of {projects.length} developments across Surat, Bhavnagar, Antroli,
+              and Dahej / Bharuch — verified against the official Shakti Corporation profile.
             </p>
           </div>
 
@@ -96,9 +129,9 @@ const PortfolioSection = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-          {visibleProjects.map((project) => (
+          {visibleProjects.map((project, idx) => (
             <article
-              key={project.id}
+              key={`${project.id}-${project.name}`}
               className="group bg-[#13100d] border border-white/10 hover:border-[#e2ba70]/50 transition-colors rounded-sm overflow-hidden flex flex-col"
             >
               <button
@@ -139,7 +172,7 @@ const PortfolioSection = () => {
                       {project.name}
                     </h3>
                     <span className="text-[10px] tracking-[0.2em] text-white/35 tabular-nums pt-1 shrink-0">
-                      #{String(project.id).padStart(2, '0')}
+                      #{String(idx + 1).padStart(2, '0')}
                     </span>
                   </div>
                   <p className="flex items-center gap-1.5 text-xs text-white/65 mt-1">
@@ -153,9 +186,11 @@ const PortfolioSection = () => {
 
                 <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-3">
                   <p className="text-xs text-white/80 font-light">{project.specs}</p>
-                  <span className="text-[9px] tracking-[0.18em] uppercase text-white/35 shrink-0">
-                    P{project.pdfPage}
-                  </span>
+                  {project.pdfPage && (
+                    <span className="text-[9px] tracking-[0.18em] uppercase text-white/35 shrink-0">
+                      P{project.pdfPage}
+                    </span>
+                  )}
                 </div>
               </div>
             </article>
@@ -163,109 +198,125 @@ const PortfolioSection = () => {
         </div>
       </div>
 
-      {/* Accessible Project Detail Modal rendered in portal above fixed header */}
-      {selected &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-project-title"
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 sm:p-6 bg-black/85 backdrop-blur-md"
-            onClick={() => setSelected(null)}
-          >
-            <div
-              className="relative max-w-4xl w-full bg-[#120f0d] border border-[#e2ba70]/35 rounded-sm overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.7)] max-h-[92vh] overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
+      {/* Native accessible <dialog> lightbox */}
+      <dialog
+        ref={dialogRef}
+        closedby="any"
+        aria-labelledby="modal-project-title"
+        className="shakti-dialog bg-[#120f0d] text-[#faf7f2] border border-[#e2ba70]/35 rounded-sm p-0 max-w-4xl w-[calc(100%-2rem)] shadow-[0_30px_90px_rgba(0,0,0,0.75)] m-auto max-h-[92vh] overflow-y-auto"
+      >
+        {selected && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              aria-label="Close project details"
+              className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-[#0b0908]/85 border border-white/25 flex items-center justify-center text-white/90 hover:border-[#e2ba70] hover:text-[#f2d8a7] transition-colors cursor-pointer"
             >
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                aria-label="Close project details"
-                className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-[#0b0908]/85 border border-white/25 flex items-center justify-center text-white/90 hover:border-[#e2ba70] hover:text-[#f2d8a7] transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <X className="w-4 h-4" />
+            </button>
 
-              <div className="bg-[#090807] aspect-[16/9] max-h-[56vh] w-full flex items-center justify-center overflow-hidden">
-                <img
-                  src={modalView === 'main' ? selected.image : selected.altImage}
-                  alt={selected.name}
-                  className="w-full h-full object-contain"
-                />
-              </div>
+            <div className="bg-[#090807] aspect-[16/9] max-h-[56vh] w-full flex items-center justify-center overflow-hidden">
+              <img
+                src={modalView === 'main' ? selected.image : selected.altImage}
+                alt={selected.name}
+                className="w-full h-full object-contain"
+              />
+            </div>
 
-              <div className="p-6 sm:p-8">
-                <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-                  <div className="flex gap-2">
+            <div className="p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalView('main')}
+                    className={`px-3.5 py-1.5 rounded-full text-[10px] tracking-[0.2em] uppercase cursor-pointer ${
+                      modalView === 'main'
+                        ? 'bg-[#e2ba70] text-[#0b0a09] font-semibold'
+                        : 'border border-white/20 text-white/75'
+                    }`}
+                  >
+                    Primary Render
+                  </button>
+                  {selected.altImage && (
                     <button
                       type="button"
-                      onClick={() => setModalView('main')}
+                      onClick={() => setModalView('alt')}
                       className={`px-3.5 py-1.5 rounded-full text-[10px] tracking-[0.2em] uppercase cursor-pointer ${
-                        modalView === 'main'
+                        modalView === 'alt'
                           ? 'bg-[#e2ba70] text-[#0b0a09] font-semibold'
                           : 'border border-white/20 text-white/75'
                       }`}
                     >
-                      Primary Render
+                      Secondary / Layout View
                     </button>
-                    {selected.altImage && (
-                      <button
-                        type="button"
-                        onClick={() => setModalView('alt')}
-                        className={`px-3.5 py-1.5 rounded-full text-[10px] tracking-[0.2em] uppercase cursor-pointer ${
-                          modalView === 'alt'
-                            ? 'bg-[#e2ba70] text-[#0b0a09] font-semibold'
-                            : 'border border-white/20 text-white/75'
-                        }`}
-                      >
-                        Secondary / Layout View
-                      </button>
-                    )}
-                  </div>
+                  )}
+                </div>
+                {selected.pdfPage && (
                   <span className="text-[10px] tracking-[0.22em] uppercase text-[#e2ba70]">
-                    Project {String(selected.id).padStart(2, '0')} · PDF Page {selected.pdfPage}
+                    PDF Page {selected.pdfPage}
                   </span>
-                </div>
-
-                <h3
-                  id="modal-project-title"
-                  className="font-display text-3xl sm:text-4xl font-light text-[#fffaf2]"
-                >
-                  {selected.name}
-                </h3>
-                <p className="flex items-center gap-2 text-sm text-white/70 mt-1.5">
-                  <MapPin className="w-4 h-4 text-[#e2ba70]" />
-                  <span>{selected.location}</span>
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-5 border-t border-white/10 text-sm">
-                  <div>
-                    <p className="text-[10px] tracking-[0.22em] uppercase text-white/45">Category</p>
-                    <p className="text-white/90 mt-1">{selected.type}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] tracking-[0.22em] uppercase text-white/45">Status</p>
-                    <p className="text-white/90 mt-1">
-                      {selected.status}
-                      {selected.status === 'Completed' && selected.year ? ` (${selected.year})` : ''}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] tracking-[0.22em] uppercase text-white/45">
-                      Specifications
-                    </p>
-                    <p className="text-white/90 mt-1">{selected.specs}</p>
-                  </div>
-                </div>
-
-                {selected.note && (
-                  <p className="mt-4 text-xs text-white/50 italic">{selected.note}</p>
                 )}
               </div>
+
+              <h1
+                id="modal-project-title"
+                className="font-display text-3xl sm:text-4xl font-light text-[#fffaf2]"
+              >
+                {selected.name}
+              </h1>
+              <p className="flex items-center gap-2 text-sm text-white/70 mt-1.5">
+                <MapPin className="w-4 h-4 text-[#e2ba70]" />
+                <span>{selected.location}</span>
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-5 border-t border-white/10 text-sm">
+                <div>
+                  <p className="text-[10px] tracking-[0.22em] uppercase text-white/45">Category</p>
+                  <p className="text-white/90 mt-1">{selected.type}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] tracking-[0.22em] uppercase text-white/45">Status</p>
+                  <p className="text-white/90 mt-1">
+                    {selected.status}
+                    {selected.status === 'Completed' && selected.year ? ` (${selected.year})` : ''}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] tracking-[0.22em] uppercase text-white/45">
+                    Specifications
+                  </p>
+                  <p className="text-white/90 mt-1">{selected.specs}</p>
+                </div>
+              </div>
+
+              {selected.description && (
+                <p className="mt-4 text-sm text-white/75 font-light leading-relaxed">
+                  {selected.description}
+                </p>
+              )}
+              {selected.note && (
+                <p className="mt-3 text-xs text-white/50 italic">{selected.note}</p>
+              )}
+
+              <div className="mt-6 pt-5 border-t border-white/10 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const name = selected.name;
+                    dialogRef.current?.close();
+                    onOpenEnquiry?.(name);
+                  }}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#e2ba70] text-[#0b0a09] text-[10px] font-semibold tracking-[0.22em] uppercase hover:bg-[#f2d8a7] transition-colors cursor-pointer"
+                >
+                  <span>Enquire About {selected.name}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
-          </div>,
-          document.body
+          </div>
         )}
+      </dialog>
     </section>
   );
 };

@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -8,17 +8,21 @@ import { Compass, RotateCcw } from 'lucide-react';
 
 import Navbar from './components/Navbar';
 import Loader from './components/Loader';
-import ArchitecturalWorld from './components/three/ArchitecturalWorld';
-import CameraRig from './components/three/CameraRig';
 import StoryOverlay from './components/three/StoryOverlay';
 import StaticShowcaseFallback from './components/three/StaticShowcaseFallback';
 import CanvasErrorBoundary from './components/three/CanvasErrorBoundary';
-import AxiaaOfficialProfile from './components/sections/AxiaaOfficialProfile';
-import CompanySection from './components/sections/CompanySection';
-import PortfolioSection from './components/sections/PortfolioSection';
-import VisionContactSection from './components/sections/VisionContactSection';
+import EnquiryModal from './components/EnquiryModal';
 import { STORY_CHAPTERS } from './data/storyChapters';
 import { detectGpuProfile, getQualitySettings } from './utils/gpuTier';
+import { useShaktiData } from './hooks/useShaktiData';
+
+// Lazy-load 3D world & below-the-fold editorial sections for fast initial boot
+const ArchitecturalWorld = lazy(() => import('./components/three/ArchitecturalWorld'));
+const CameraRig = lazy(() => import('./components/three/CameraRig'));
+const AxiaaOfficialProfile = lazy(() => import('./components/sections/AxiaaOfficialProfile'));
+const CompanySection = lazy(() => import('./components/sections/CompanySection'));
+const PortfolioSection = lazy(() => import('./components/sections/PortfolioSection'));
+const VisionContactSection = lazy(() => import('./components/sections/VisionContactSection'));
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -35,6 +39,10 @@ function useMediaFlag(query) {
   return matches;
 }
 
+function SectionSkeleton() {
+  return <div className="min-h-[240px] bg-[#0b0908]" aria-hidden="true" />;
+}
+
 function App() {
   const [loading, setLoading] = useState(true);
   const [gpuProfile] = useState(() => detectGpuProfile());
@@ -42,7 +50,11 @@ function App() {
   const [contextLost, setContextLost] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [inStoryZone, setInStoryZone] = useState(true);
+  const [activeNav, setActiveNav] = useState('home');
   const [freeMode, setFreeMode] = useState(false);
+  const [enquiryState, setEnquiryState] = useState({ open: false, project: 'Axiaa Avenue' });
+
+  const { projects, companyInfo, milestones, leadership, testimonials } = useShaktiData();
 
   const isMobile = useMediaFlag('(max-width: 767px)');
   const reducedMotion = useMediaFlag('(prefers-reduced-motion: reduce)');
@@ -59,30 +71,43 @@ function App() {
   const trackRef = useRef(null);
   const lastUiTickRef = useRef(0);
 
-  // Unified Lenis + GSAP ScrollTrigger scrub strictly bound to the 720vh 3D story track
-  // so adding the Company/Portfolio/Vision sections below NEVER alters camera choreography!
+  // Unified Lenis + GSAP ScrollTrigger scrub strictly bound to the 960vh 3D story track
+  // so below-the-fold sections NEVER alter camera choreography or chapter timing.
   useEffect(() => {
     const lenis = new Lenis({
-      duration: reducedMotion ? 0.45 : 1.25,
+      duration: reducedMotion ? 0.35 : 1.25,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: !reducedMotion,
-      touchMultiplier: 1.6,
+      touchMultiplier: 1.5,
     });
     lenisRef.current = lenis;
     window.lenis = lenis;
 
-    const updateZone = () => {
+    const updateZoneAndNav = () => {
+      const y = window.scrollY;
       const track = trackRef.current;
-      if (!track) return;
-      const storyEndY = Math.max(0, track.offsetHeight - window.innerHeight * 0.45);
-      const inside = window.scrollY < storyEndY;
+      const storyEndY = track ? Math.max(0, track.offsetHeight - window.innerHeight * 0.45) : 0;
+      const inside = y < storyEndY;
       setInStoryZone((prev) => (prev === inside ? prev : inside));
       if (!inside) setFreeMode(false);
+
+      if (inside) {
+        setActiveNav('home');
+      } else {
+        const contactEl = document.getElementById('contact-footer');
+        const portfolioEl = document.getElementById('portfolio');
+        const companyEl = document.getElementById('company');
+        const marker = window.innerHeight * 0.4;
+        if (contactEl && contactEl.getBoundingClientRect().top <= marker) setActiveNav('contact');
+        else if (portfolioEl && portfolioEl.getBoundingClientRect().top <= marker) setActiveNav('projects');
+        else if (companyEl && companyEl.getBoundingClientRect().top <= marker) setActiveNav('about');
+        else setActiveNav('home');
+      }
     };
 
     lenis.on('scroll', () => {
       ScrollTrigger.update();
-      updateZone();
+      updateZoneAndNav();
     });
     const onTick = (time) => lenis.raf(time * 1000);
     gsap.ticker.add(onTick);
@@ -95,7 +120,7 @@ function App() {
         trigger: trackRef.current,
         start: 'top top',
         end: 'bottom bottom',
-        scrub: reducedMotion ? 0.15 : 0.9,
+        scrub: reducedMotion ? 0.12 : 0.9,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
           scrollProgressRef.current = self.progress;
@@ -108,11 +133,11 @@ function App() {
       },
     });
     tl.to(scrubObj, { p: 1, ease: 'none', duration: 1 });
-    window.addEventListener('resize', updateZone, { passive: true });
-    updateZone();
+    window.addEventListener('resize', updateZoneAndNav, { passive: true });
+    updateZoneAndNav();
 
     return () => {
-      window.removeEventListener('resize', updateZone);
+      window.removeEventListener('resize', updateZoneAndNav);
       tl.scrollTrigger?.kill();
       tl.kill();
       gsap.ticker.remove(onTick);
@@ -122,31 +147,45 @@ function App() {
     };
   }, [reducedMotion]);
 
-  // Jump accurately within the 720vh 3D story track (unaffected by sections below!)
-  const jumpToChapter = useCallback((normalizedProgress) => {
-    setFreeMode(false);
-    const track = trackRef.current;
-    const trackMax = track
-      ? Math.max(0, track.offsetHeight - window.innerHeight)
-      : Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const targetY = normalizedProgress * trackMax;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(targetY, { duration: normalizedProgress === 0 ? 1.4 : 1.6 });
-    } else {
-      window.scrollTo({ top: targetY, behavior: 'smooth' });
-    }
+  // Smooth jump to any normalized chapter inside the 960vh 3D story track
+  const jumpToChapter = useCallback(
+    (normalizedProgress) => {
+      setFreeMode(false);
+      const track = trackRef.current;
+      const trackMax = track
+        ? Math.max(0, track.offsetHeight - window.innerHeight)
+        : Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const targetY = normalizedProgress * trackMax;
+      if (lenisRef.current && !reducedMotion) {
+        lenisRef.current.scrollTo(targetY, { duration: normalizedProgress === 0 ? 1.3 : 1.65 });
+      } else {
+        window.scrollTo({ top: targetY, behavior: reducedMotion ? 'auto' : 'smooth' });
+      }
+    },
+    [reducedMotion]
+  );
+
+  // Smooth jump to below-the-fold sections (#company, #portfolio, #contact-footer)
+  const jumpToSection = useCallback(
+    (sectionId) => {
+      setFreeMode(false);
+      const el = document.getElementById(sectionId);
+      if (!el) return;
+      if (lenisRef.current && !reducedMotion) {
+        lenisRef.current.scrollTo(el, { duration: 1.4, offset: -64 });
+      } else {
+        el.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+      }
+    },
+    [reducedMotion]
+  );
+
+  const openEnquiry = useCallback((project = 'Axiaa Avenue') => {
+    setEnquiryState({ open: true, project });
   }, []);
 
-  // Smooth jump to editorial PDF content sections below the 3D track
-  const jumpToSection = useCallback((sectionId) => {
-    setFreeMode(false);
-    const el = document.getElementById(sectionId);
-    if (!el) return;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { duration: 1.45, offset: -64 });
-    } else {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
+  const closeEnquiry = useCallback(() => {
+    setEnquiryState((prev) => ({ ...prev, open: false }));
   }, []);
 
   const handleCanvasCreated = useCallback(({ gl }) => {
@@ -192,14 +231,15 @@ function App() {
         <Navbar
           scrollProgress={scrollProgress}
           inStoryZone={inStoryZone}
-          activeChapterId={activeChapter.id}
+          activeNav={activeNav}
           onJumpToChapter={jumpToChapter}
           onJumpToSection={jumpToSection}
+          onOpenEnquiry={openEnquiry}
         />
 
         <main className="relative w-full">
-          {/* ==================== 3D AXIAA AVENUE STORYTELLING TRACK ==================== */}
-          <div ref={trackRef} className="relative w-full h-[720vh]">
+          {/* ==================== 3D CONTINUOUS ARCHITECTURAL STORY TRACK ==================== */}
+          <div ref={trackRef} className="relative w-full h-[960vh]">
             {use3D ? (
               <CanvasErrorBoundary
                 onError={() => setForceFallback(true)}
@@ -214,7 +254,12 @@ function App() {
                   <Canvas
                     shadows={quality.shadows ? 'soft' : false}
                     dpr={quality.dpr}
-                    camera={{ position: [23.2, 2.0, 13.4], fov: isMobile ? 52 : 40, near: 0.1, far: 280 }}
+                    camera={{
+                      position: [21.0, 2.85, 25.0],
+                      fov: isMobile ? 64 : 43,
+                      near: 0.1,
+                      far: 380,
+                    }}
                     gl={{
                       antialias: gpuProfile.tier !== 'low',
                       powerPreference: 'high-performance',
@@ -224,7 +269,11 @@ function App() {
                     onCreated={handleCanvasCreated}
                   >
                     <Suspense fallback={null}>
-                      <ArchitecturalWorld quality={quality} reducedMotion={reducedMotion} />
+                      <ArchitecturalWorld
+                        quality={quality}
+                        reducedMotion={reducedMotion}
+                        progressRef={scrollProgressRef}
+                      />
                       <CameraRig
                         progressRef={scrollProgressRef}
                         freeMode={freeMode}
@@ -252,11 +301,15 @@ function App() {
               </div>
             )}
 
-            {/* Minimal Editorial Scroll Storytelling Overlays (only while inside 3D story track) */}
+            {/* Minimal Editorial Overlays synchronized with 3D chapters */}
             {inStoryZone && !freeMode && (
               <StoryOverlay
                 scrollProgress={scrollProgress}
                 onJumpToChapter={jumpToChapter}
+                onJumpToSection={jumpToSection}
+                onOpenEnquiry={openEnquiry}
+                milestones={milestones}
+                companyInfo={companyInfo}
                 reducedMotion={reducedMotion}
               />
             )}
@@ -281,8 +334,9 @@ function App() {
                         className={`text-[9px] tracking-[0.28em] uppercase transition-all duration-300 ${
                           active
                             ? 'opacity-100 text-[#f2d8a7] translate-x-0'
-                            : 'opacity-0 translate-x-2 text-white/70 group-hover:opacity-100 group-hover:translate-x-0'
+                            : 'opacity-0 translate-x-2 text-white/75 group-hover:opacity-100 group-hover:translate-x-0'
                         }`}
+                        style={{ textShadow: '0 1px 8px rgba(0,0,0,0.85)' }}
                       >
                         {ch.navLabel}
                       </span>
@@ -299,19 +353,19 @@ function App() {
               </aside>
             )}
 
-            {/* Minimal Bottom Utility Bar (fades away once entering editorial PDF sections) */}
+            {/* Minimal Bottom Utility Bar */}
             {inStoryZone && (
               <div className="fixed bottom-4 sm:bottom-5 left-4 sm:left-9 right-4 sm:right-9 z-30 flex items-center justify-between pointer-events-none">
                 {use3D ? (
                   <button
                     type="button"
                     onClick={() => setFreeMode((v) => !v)}
-                    className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0a0908]/65 backdrop-blur-md border border-white/15 text-[10px] tracking-[0.2em] uppercase text-white/85 hover:border-[#e2ba70] hover:text-[#f2d8a7] transition-colors cursor-pointer"
+                    className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0a0908]/68 backdrop-blur-md border border-white/15 text-[10px] tracking-[0.2em] uppercase text-white/85 hover:border-[#e2ba70] hover:text-[#f2d8a7] transition-colors cursor-pointer"
                   >
                     {freeMode ? (
                       <>
                         <RotateCcw className="w-3.5 h-3.5 text-[#e2ba70]" />
-                        <span>Resume Guided Tour</span>
+                        <span>Resume Tour</span>
                       </>
                     ) : (
                       <>
@@ -321,12 +375,12 @@ function App() {
                     )}
                   </button>
                 ) : (
-                  <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-[#0a0908]/60 backdrop-blur-md border border-white/10 text-[9px] tracking-[0.2em] uppercase text-white/60">
+                  <span className="inline-flex items-center px-3 py-1.5 rounded-full bg-[#0a0908]/60 backdrop-blur-md border border-white/10 text-[9px] tracking-[0.2em] uppercase text-white/65">
                     Lightweight View
                   </span>
                 )}
 
-                <div className="flex items-center gap-3 text-[10px] tracking-[0.26em] uppercase text-white/65 tabular-nums bg-[#0a0908]/55 backdrop-blur-sm px-3.5 py-2 rounded-full border border-white/10">
+                <div className="flex items-center gap-3 text-[10px] tracking-[0.26em] uppercase text-white/70 tabular-nums bg-[#0a0908]/60 backdrop-blur-sm px-3.5 py-2 rounded-full border border-white/10">
                   <span>{freeMode ? 'Drag • Zoom' : `${activeChapter.index} / 05`}</span>
                   <div className="w-12 sm:w-16 h-[1.5px] bg-white/20 overflow-hidden rounded-full">
                     <div
@@ -339,13 +393,30 @@ function App() {
             )}
           </div>
 
-          {/* ==================== COMPLETE SHAKTI CORPORATION PDF SECTIONS ==================== */}
-          <AxiaaOfficialProfile />
-          <CompanySection />
-          <PortfolioSection />
-          <VisionContactSection onReplayTour={() => jumpToChapter(0)} />
+          {/* ==================== LAZY-LOADED EDITORIAL SECTIONS & LIVE API ==================== */}
+          <Suspense fallback={<SectionSkeleton />}>
+            <AxiaaOfficialProfile />
+            <CompanySection
+              companyInfo={companyInfo}
+              milestones={milestones}
+              leadership={leadership}
+              testimonials={testimonials}
+            />
+            <PortfolioSection projects={projects} onOpenEnquiry={openEnquiry} />
+            <VisionContactSection
+              companyInfo={companyInfo}
+              onReplayTour={() => jumpToChapter(0)}
+            />
+          </Suspense>
         </main>
       </div>
+
+      {/* Native accessible <dialog> enquiry modal */}
+      <EnquiryModal
+        open={enquiryState.open}
+        project={enquiryState.project}
+        onClose={closeEnquiry}
+      />
     </>
   );
 }

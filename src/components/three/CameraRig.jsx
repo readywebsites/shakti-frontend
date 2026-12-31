@@ -11,15 +11,14 @@ import { CAMERA_WAYPOINTS, FREE_VIEW_PRESET } from '../../data/storyChapters';
 function clampOutsideBuilding(pos, minGroundY = 1.05) {
   pos.y = Math.max(pos.y, minGroundY);
 
-  // Main wing + signature tower keep-out AABB (padded for v6 bounds X:[-16.17..+16.17])
-  const minX = -17.3;
-  const maxX = 17.4;
-  const maxY = 7.3;
+  // Main wing + signature tower keep-out AABB (Axiaa bounds X:[-16.30..+16.24])
+  const minX = -17.4;
+  const maxX = 17.5;
+  const maxY = 7.4;
   const minZ = -6.2;
-  const maxZ = 1.35;
+  const maxZ = 1.45;
 
   if (pos.x > minX && pos.x < maxX && pos.y < maxY && pos.z > minZ && pos.z < maxZ) {
-    // Push smoothly outward along whichever face is closest
     const dFront = maxZ - pos.z;
     const dRight = maxX - pos.x;
     const dLeft = pos.x - minX;
@@ -37,13 +36,14 @@ function clampOutsideBuilding(pos, minGroundY = 1.05) {
   }
 }
 
-const PORTRAIT_HERO_POS = new THREE.Vector3(12.8, 5.2, 54.0);
-const PORTRAIT_HERO_TGT = new THREE.Vector3(0.4, 2.0, 0.0);
+const PORTRAIT_HERO_POS = new THREE.Vector3(6.5, 6.2, 62.0);
+const PORTRAIT_HERO_TGT = new THREE.Vector3(0.0, 2.5, 0.0);
 
 /**
- * Scroll-driven cinematic Catmull-Rom camera rig.
- * Features smooth velocity-adaptive crane damping, dedicated portrait/mobile
- * framing, subtle ambient drift when resting, and strict non-clipping safety bounds.
+ * Scroll-driven cinematic Catmull-Rom camera rig connecting Axiaa Avenue
+ * through the Project Exhibition Court and back to the final horizon vista.
+ * Uses smooth velocity-adaptive crane damping, portrait/tablet responsive framing,
+ * subtle ambient drift when resting, and strict non-clipping safety bounds.
  */
 const CameraRig = ({
   progressRef,
@@ -59,7 +59,7 @@ const CameraRig = ({
   const pointer = useRef({ x: 0, y: 0 });
   const prevFreeMode = useRef(freeMode);
 
-  const { posCurve, targetCurve, fovTrack } = useMemo(() => {
+  const posCurve = useMemo(() => {
     const pCurve = new THREE.CatmullRomCurve3(
       CAMERA_WAYPOINTS.map((wp) => new THREE.Vector3(...wp.pos)),
       false,
@@ -72,11 +72,41 @@ const CameraRig = ({
       'centripetal',
       0.5
     );
-    const fovs = CAMERA_WAYPOINTS.map((wp) => ({ t: wp.t, fov: wp.fov }));
-    return { posCurve: pCurve, targetCurve: tCurve, fovTrack: fovs };
+    const times = CAMERA_WAYPOINTS.map((wp) => wp.t);
+    const fovs = CAMERA_WAYPOINTS.map((wp) => wp.fov);
+    return { pCurve, tCurve, times, fovs };
   }, []);
 
-  // Desktop subtle pointer parallax for living spatial feel
+  // Piecewise waypoint-time lookup -> guarantees every waypoint `t` hits its exact target!
+  const sampleWaypointCurve = (t, outPos, outTgt) => {
+    const { pCurve, tCurve, times, fovs } = posCurve;
+    const n = times.length;
+    if (t <= times[0]) {
+      pCurve.getPoint(0, outPos);
+      tCurve.getPoint(0, outTgt);
+      return fovs[0];
+    }
+    if (t >= times[n - 1]) {
+      pCurve.getPoint(1, outPos);
+      tCurve.getPoint(1, outTgt);
+      return fovs[n - 1];
+    }
+    for (let i = 0; i < n - 1; i++) {
+      const t0 = times[i];
+      const t1 = times[i + 1];
+      if (t >= t0 && t <= t1) {
+        const local = (t - t0) / Math.max(t1 - t0, 0.0001);
+        const u = (i + local) / (n - 1);
+        pCurve.getPoint(u, outPos);
+        tCurve.getPoint(u, outTgt);
+        const eased = local * local * (3 - 2 * local);
+        return THREE.MathUtils.lerp(fovs[i], fovs[i + 1], eased);
+      }
+    }
+    return fovs[0];
+  };
+
+  // Desktop subtle pointer parallax for living spatial depth
   useEffect(() => {
     if (isMobile || reducedMotion) return;
     const onMove = (e) => {
@@ -102,17 +132,17 @@ const CameraRig = ({
   useEffect(() => {
     if (freeMode) return;
     const aspect = size.width / Math.max(size.height, 1);
-    const initPos = posCurve.getPointAt(0);
-    const initTgt = targetCurve.getPointAt(0);
+    const initPos = new THREE.Vector3();
+    const initTgt = new THREE.Vector3();
+    sampleWaypointCurve(0, initPos, initTgt);
 
     if (aspect < 0.78) {
-      // Portrait phone hero framing: full facade including right-side terracotta tower visible
       initPos.copy(PORTRAIT_HERO_POS);
       initTgt.copy(PORTRAIT_HERO_TGT);
-      camera.fov = 69;
+      camera.fov = 68;
       camera.updateProjectionMatrix();
-    } else if (aspect < 1.08) {
-      const offset = initPos.clone().sub(initTgt).multiplyScalar(1.18);
+    } else if (aspect < 1.1) {
+      const offset = initPos.clone().sub(initTgt).multiplyScalar(1.2);
       initPos.copy(initTgt).add(offset);
     }
 
@@ -134,68 +164,55 @@ const CameraRig = ({
     const delta = Math.min(rawDelta, 0.08);
     const t = THREE.MathUtils.clamp(progressRef.current || 0, 0, 1);
 
-    // Sample spline position & look-at target
-    posCurve.getPointAt(t, scratchPos);
-    targetCurve.getPointAt(t, scratchTgt);
+    let targetFov = sampleWaypointCurve(t, scratchPos, scratchTgt);
 
-    // Dedicated responsive mobile / tablet camera framing
+    // Responsive portrait / tablet camera framing across all chapters
     const aspect = size.width / Math.max(size.height, 1);
     let portraitHeroBlend = 0;
     if (aspect < 0.78) {
-      scratchOff.copy(scratchPos).sub(scratchTgt).multiplyScalar(1.42);
+      // Pull slightly back for portrait aspect so Axiaa facade AND exhibition monoliths never crop
+      const isExhibition = t >= 0.48 && t <= 0.73;
+      const pullFactor = isExhibition ? 1.52 : 1.38;
+      scratchOff.copy(scratchPos).sub(scratchTgt).multiplyScalar(pullFactor);
       scratchPos.copy(scratchTgt).add(scratchOff);
-      scratchPos.y = Math.max(scratchPos.y, 3.2);
-      scratchTgt.y -= 0.45;
-      // Blend smoothly into wide hero composition so complete building + right tower fit at 390x844
-      if (t < 0.24) {
-        const u = t / 0.24;
+      scratchPos.y = Math.max(scratchPos.y, isExhibition ? 2.8 : 3.4);
+      scratchTgt.y -= isExhibition ? 0.35 : 0.4;
+
+      if (t < 0.18) {
+        const u = t / 0.18;
         portraitHeroBlend = 1 - u * u * (3 - 2 * u);
         scratchPos.lerp(PORTRAIT_HERO_POS, portraitHeroBlend);
         scratchTgt.lerp(PORTRAIT_HERO_TGT, portraitHeroBlend);
       }
-    } else if (aspect < 1.08) {
-      scratchOff.copy(scratchPos).sub(scratchTgt).multiplyScalar(1.18);
+    } else if (aspect < 1.1) {
+      scratchOff.copy(scratchPos).sub(scratchTgt).multiplyScalar(1.2);
       scratchPos.copy(scratchTgt).add(scratchOff);
-      scratchPos.y = Math.max(scratchPos.y, 2.4);
+      scratchPos.y = Math.max(scratchPos.y, 2.5);
     }
 
     // Subtle pointer parallax (desktop only)
     if (!isMobile && !reducedMotion) {
-      scratchPos.x += pointer.current.x * 0.42;
-      scratchPos.y -= pointer.current.y * 0.22;
+      scratchPos.x += pointer.current.x * 0.38;
+      scratchPos.y -= pointer.current.y * 0.2;
     }
 
     // Whisper-soft cinema crane drift while alive
     if (allowDrift && !reducedMotion) {
       const et = clock.getElapsedTime();
-      scratchPos.x += Math.sin(et * 0.34) * 0.09;
-      scratchPos.y += Math.cos(et * 0.27) * 0.045;
+      scratchPos.x += Math.sin(et * 0.32) * 0.085;
+      scratchPos.y += Math.cos(et * 0.25) * 0.04;
     }
 
-    // Guaranteed non-clipping building safety clamp
     clampOutsideBuilding(scratchPos, aspect < 0.78 ? 1.35 : 1.05);
 
-    // Interpolate smooth lens FOV across chapters
-    let targetFov = 40;
-    for (let i = 0; i < fovTrack.length - 1; i++) {
-      const a = fovTrack[i];
-      const b = fovTrack[i + 1];
-      if (t >= a.t && t <= b.t) {
-        const u = (t - a.t) / Math.max(b.t - a.t, 0.0001);
-        const eased = u * u * (3 - 2 * u);
-        targetFov = THREE.MathUtils.lerp(a.fov, b.fov, eased);
-        break;
-      }
-    }
     if (aspect < 0.78) {
-      targetFov = THREE.MathUtils.lerp(targetFov + 12, 69, portraitHeroBlend);
-    } else if (aspect < 1.08) {
+      targetFov = THREE.MathUtils.lerp(targetFov + 14, 68, portraitHeroBlend);
+    } else if (aspect < 1.1) {
       targetFov += 6;
     }
 
-    // Velocity-adaptive cinematic crane damping (smooth start & glide settle)
     const dist = currentPos.current.distanceTo(scratchPos);
-    const speed = THREE.MathUtils.clamp(3.8 + dist * 0.14, 3.8, 6.2);
+    const speed = THREE.MathUtils.clamp(4.0 + dist * 0.14, 4.0, 6.8);
     const damp = reducedMotion ? 1.0 : 1 - Math.exp(-speed * delta);
 
     currentPos.current.lerp(scratchPos, damp);
@@ -222,7 +239,7 @@ const CameraRig = ({
       enablePan={false}
       enableZoom
       minDistance={6.2}
-      maxDistance={40}
+      maxDistance={46}
       maxPolarAngle={Math.PI / 2 - 0.05}
       minPolarAngle={0.18}
       target={FREE_VIEW_PRESET.target}
