@@ -18,7 +18,12 @@ const PROJECT_OPTIONS = [
  * Reusable accessible Enquiry Form wired directly to Django POST /api/v1/enquiries/
  * matching EnquiryPublicSerializer fields and validation rules.
  */
-export const EnquiryForm = ({ defaultProject = 'Axiaa Avenue', compact = false, onSuccess }) => {
+export const EnquiryForm = ({
+  defaultProject = 'Axiaa Avenue',
+  compact = false,
+  variant = 'default',
+  onSuccess,
+}) => {
   const uid = useId();
   const [form, setForm] = useState({
     customer_name: '',
@@ -80,7 +85,9 @@ export const EnquiryForm = ({ defaultProject = 'Axiaa Avenue', compact = false, 
   };
 
   const inputClass =
-    'w-full bg-[#16120f] border border-white/15 focus:border-[#e2ba70] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#e2ba70] rounded-sm px-4 py-3 text-[1rem] text-[#fffaf2] placeholder:text-white/35 transition-colors min-h-[48px]';
+    variant === 'cinema'
+      ? 'w-full bg-transparent border-0 border-b border-white/32 focus:border-[#e2ba70] focus-visible:outline-none px-0 py-3 text-[0.98rem] text-[#fffaf2] placeholder:text-white/48 transition-colors min-h-[46px]'
+      : 'w-full bg-[#16120f] border border-white/15 focus:border-[#e2ba70] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#e2ba70] rounded-sm px-4 py-3 text-[1rem] text-[#fffaf2] placeholder:text-white/35 transition-colors min-h-[48px]';
 
   return (
     <form onSubmit={handleSubmit} method="POST" className={compact ? 'space-y-3.5' : 'space-y-4'}>

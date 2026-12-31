@@ -47,6 +47,8 @@ const PORTRAIT_HERO_TGT = new THREE.Vector3(0.0, 3.8, 0.0);
  */
 const CameraRig = ({
   progressRef,
+  postStoryProgressRef,
+  postStoryMode = false,
   freeMode = false,
   isMobile = false,
   reducedMotion = false,
@@ -165,6 +167,26 @@ const CameraRig = ({
     const t = THREE.MathUtils.clamp(progressRef.current || 0, 0, 1);
 
     let targetFov = sampleWaypointCurve(t, scratchPos, scratchTgt);
+
+    // Subtle continuous architectural drift after the initial Axiaa tour so
+    // the About manifesto, Legacy overlays, and Final Closing Scene share the same living 3D world.
+    if (postStoryMode) {
+      const pp = THREE.MathUtils.clamp(postStoryProgressRef?.current || 0, 0, 1);
+      const orbitAngle = Math.sin(pp * Math.PI * 1.15) * 0.42;
+      const radius = 34.0 + Math.sin(pp * Math.PI) * 5.2;
+      const height = 3.6 + Math.sin(pp * Math.PI) * 3.1;
+      scratchPos.set(
+        Math.sin(orbitAngle + 0.48) * radius,
+        height,
+        Math.cos(orbitAngle + 0.48) * radius
+      );
+      scratchTgt.set(
+        Math.sin(pp * Math.PI) * -2.2,
+        2.95,
+        -0.4
+      );
+      targetFov = 41 + Math.sin(pp * Math.PI) * 2.5;
+    }
 
     // Responsive portrait / tablet camera framing across all chapters
     const aspect = size.width / Math.max(size.height, 1);

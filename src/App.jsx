@@ -19,7 +19,6 @@ import { useShaktiData } from './hooks/useShaktiData';
 // Lazy-load 3D world & below-the-fold editorial sections for fast initial boot
 const ArchitecturalWorld = lazy(() => import('./components/three/ArchitecturalWorld'));
 const CameraRig = lazy(() => import('./components/three/CameraRig'));
-const AxiaaOfficialProfile = lazy(() => import('./components/sections/AxiaaOfficialProfile'));
 const CompanySection = lazy(() => import('./components/sections/CompanySection'));
 const PortfolioSection = lazy(() => import('./components/sections/PortfolioSection'));
 const VisionContactSection = lazy(() => import('./components/sections/VisionContactSection'));
@@ -50,6 +49,7 @@ function App() {
   const [contextLost, setContextLost] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [inStoryZone, setInStoryZone] = useState(true);
+  const [bgPhase, setBgPhase] = useState('story');
   const [activeNav, setActiveNav] = useState('home');
   const [freeMode, setFreeMode] = useState(false);
   const [enquiryState, setEnquiryState] = useState({ open: false, project: 'Axiaa Avenue' });
@@ -67,6 +67,7 @@ function App() {
   const use3D = gpuProfile.webgl && !forceFallback && !contextLost;
 
   const scrollProgressRef = useRef(0);
+  const postStoryProgressRef = useRef(0);
   const lenisRef = useRef(null);
   const trackRef = useRef(null);
   const lastUiTickRef = useRef(0);
@@ -91,17 +92,30 @@ function App() {
       setInStoryZone((prev) => (prev === inside ? prev : inside));
       if (!inside) setFreeMode(false);
 
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       if (inside) {
+        postStoryProgressRef.current = 0;
+        setBgPhase((prev) => (prev === 'story' ? prev : 'story'));
         setActiveNav('home');
       } else {
+        postStoryProgressRef.current = Math.min(1, Math.max(0, (y - storyEndY) / Math.max(1, maxScroll - storyEndY)));
         const contactEl = document.getElementById('contact-footer');
         const portfolioEl = document.getElementById('portfolio');
         const companyEl = document.getElementById('company');
-        const marker = window.innerHeight * 0.4;
-        if (contactEl && contactEl.getBoundingClientRect().top <= marker) setActiveNav('contact');
-        else if (portfolioEl && portfolioEl.getBoundingClientRect().top <= marker) setActiveNav('projects');
-        else if (companyEl && companyEl.getBoundingClientRect().top <= marker) setActiveNav('about');
-        else setActiveNav('home');
+        const marker = window.innerHeight * 0.55;
+        if (contactEl && contactEl.getBoundingClientRect().top <= marker) {
+          setActiveNav('contact');
+          setBgPhase((prev) => (prev === 'contact' ? prev : 'contact'));
+        } else if (portfolioEl && portfolioEl.getBoundingClientRect().top <= marker) {
+          setActiveNav('projects');
+          setBgPhase((prev) => (prev === 'portfolio' ? prev : 'portfolio'));
+        } else if (companyEl && companyEl.getBoundingClientRect().top <= marker) {
+          setActiveNav('about');
+          setBgPhase((prev) => (prev === 'about' ? prev : 'about'));
+        } else {
+          setActiveNav('about');
+          setBgPhase((prev) => (prev === 'about' ? prev : 'about'));
+        }
       }
     };
 
@@ -243,68 +257,81 @@ function App() {
         />
 
         <main className="relative w-full">
+          {/* Persistent 3D architectural world staying alive seamlessly across all acts */}
+          {use3D ? (
+            <CanvasErrorBoundary
+              onError={() => setForceFallback(true)}
+              fallback={<StaticShowcaseFallback scrollProgress={scrollProgress} />}
+            >
+              <div
+                className="fixed inset-0 z-0 transition-opacity duration-1000 pointer-events-none"
+                style={{
+                  opacity:
+                    bgPhase === 'portfolio'
+                      ? 0.16
+                      : bgPhase === 'about'
+                      ? 0.72
+                      : 1,
+                }}
+                aria-hidden="true"
+              >
+                <Canvas
+                  shadows={quality.shadows ? 'soft' : false}
+                  dpr={quality.dpr}
+                  camera={{
+                    position: [19.2, 3.25, 33.8],
+                    fov: isMobile ? 64 : 41,
+                    near: 0.1,
+                    far: 420,
+                  }}
+                  gl={{
+                    antialias: gpuProfile.tier !== 'low',
+                    powerPreference: 'high-performance',
+                    toneMapping: 4, // ACESFilmicToneMapping
+                    toneMappingExposure: 1.04,
+                  }}
+                  onCreated={handleCanvasCreated}
+                >
+                  <Suspense fallback={null}>
+                    <ArchitecturalWorld
+                      quality={quality}
+                      reducedMotion={reducedMotion}
+                      progressRef={scrollProgressRef}
+                    />
+                    <CameraRig
+                      progressRef={scrollProgressRef}
+                      postStoryProgressRef={postStoryProgressRef}
+                      postStoryMode={!inStoryZone}
+                      freeMode={freeMode}
+                      isMobile={isMobile}
+                      reducedMotion={reducedMotion}
+                      allowDrift={gpuProfile.tier !== 'low'}
+                    />
+                  </Suspense>
+                </Canvas>
+              </div>
+            </CanvasErrorBoundary>
+          ) : (
+            <div
+              className="fixed inset-0 z-0 transition-opacity duration-1000 pointer-events-none"
+              style={{ opacity: bgPhase === 'portfolio' ? 0.15 : bgPhase === 'about' ? 0.65 : 1 }}
+            >
+              <StaticShowcaseFallback
+                scrollProgress={scrollProgress}
+                onRetry3D={
+                  gpuProfile.webgl
+                    ? () => {
+                        setContextLost(false);
+                        setForceFallback(false);
+                      }
+                    : undefined
+                }
+              />
+            </div>
+          )}
+
           {/* ==================== 3D CONTINUOUS ARCHITECTURAL STORY TRACK ==================== */}
           <div ref={trackRef} className="relative w-full h-[1120vh]">
-            {use3D ? (
-              <CanvasErrorBoundary
-                onError={() => setForceFallback(true)}
-                fallback={<StaticShowcaseFallback scrollProgress={scrollProgress} />}
-              >
-                <div
-                  className={`fixed inset-0 z-0 transition-opacity duration-500 ${
-                    inStoryZone ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                  }`}
-                  aria-hidden="true"
-                >
-                  <Canvas
-                    shadows={quality.shadows ? 'soft' : false}
-                    dpr={quality.dpr}
-                    camera={{
-                      position: [19.2, 3.25, 33.8],
-                      fov: isMobile ? 64 : 41,
-                      near: 0.1,
-                      far: 420,
-                    }}
-                    gl={{
-                      antialias: gpuProfile.tier !== 'low',
-                      powerPreference: 'high-performance',
-                      toneMapping: 4, // ACESFilmicToneMapping
-                      toneMappingExposure: 1.04,
-                    }}
-                    onCreated={handleCanvasCreated}
-                  >
-                    <Suspense fallback={null}>
-                      <ArchitecturalWorld
-                        quality={quality}
-                        reducedMotion={reducedMotion}
-                        progressRef={scrollProgressRef}
-                      />
-                      <CameraRig
-                        progressRef={scrollProgressRef}
-                        freeMode={freeMode}
-                        isMobile={isMobile}
-                        reducedMotion={reducedMotion}
-                        allowDrift={gpuProfile.tier !== 'low'}
-                      />
-                    </Suspense>
-                  </Canvas>
-                </div>
-              </CanvasErrorBoundary>
-            ) : (
-              <div className={inStoryZone ? 'opacity-100' : 'opacity-0 pointer-events-none'}>
-                <StaticShowcaseFallback
-                  scrollProgress={scrollProgress}
-                  onRetry3D={
-                    gpuProfile.webgl
-                      ? () => {
-                          setContextLost(false);
-                          setForceFallback(false);
-                        }
-                      : undefined
-                  }
-                />
-              </div>
-            )}
 
             {/* Minimal Editorial Overlays synchronized with 3D chapters */}
             {inStoryZone && !freeMode && (
@@ -398,9 +425,8 @@ function App() {
             )}
           </div>
 
-          {/* ==================== LAZY-LOADED EDITORIAL SECTIONS & LIVE API ==================== */}
+          {/* ==================== CONTINUOUS CINEMATIC ACTS II–V OVER LIVE 3D WORLD ==================== */}
           <Suspense fallback={<SectionSkeleton />}>
-            <AxiaaOfficialProfile />
             <CompanySection
               companyInfo={companyInfo}
               milestones={milestones}
@@ -410,6 +436,7 @@ function App() {
             <PortfolioSection projects={projects} onOpenEnquiry={openEnquiry} />
             <VisionContactSection
               companyInfo={companyInfo}
+              onOpenEnquiry={openEnquiry}
               onReplayTour={() => jumpToChapter(0)}
             />
           </Suspense>
