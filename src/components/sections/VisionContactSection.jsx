@@ -41,19 +41,19 @@ const VisionContactSection = ({ companyInfo = DEFAULT_COMPANY_INFO, onReplayTour
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-10 gap-y-8 border-t border-white/10 pt-8">
             {FUTURE_VISION.map((item, idx) => (
               <div
                 key={item.title}
-                className="bg-[#16120f] border border-[#e2ba70]/20 rounded-sm p-6"
+                className="border-b border-white/10 pb-6"
               >
                 <span className="text-[10px] tracking-[0.28em] text-[#e2ba70] tabular-nums">
                   0{idx + 1}
                 </span>
-                <h3 className="font-display text-2xl text-[#fffaf2] mt-2 mb-1.5">
+                <h3 className="font-display text-2xl sm:text-[1.75rem] font-light text-[#fffaf2] mt-2 mb-1.5">
                   {item.title}
                 </h3>
-                <p className="text-xs sm:text-sm text-white/70 font-light leading-relaxed">
+                <p className="text-xs sm:text-sm text-white/65 font-light leading-relaxed">
                   {item.description}
                 </p>
               </div>

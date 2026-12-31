@@ -1,12 +1,196 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, useReducedMotion, useScroll, useMotionValueEvent } from 'framer-motion';
 import { ArrowUpRight, Expand, MapPin, X } from 'lucide-react';
 import { projectsData as DEFAULT_PROJECTS } from '../../data/projects';
 
 const FILTERS = ['All', 'Completed', 'Ongoing', 'Upcoming'];
 
+const SPOTLIGHT_NAMES = [
+  'Axiaa Avenue',
+  'The Capital',
+  'Shakti Lake City',
+  'Shakti House',
+];
+
+/**
+ * Full-bleed sticky scroll-controlled flagship showcase transitioning seamlessly
+ * between Shakti Corporation's premier architectural visuals.
+ */
+function SignatureShowcaseBand({ projects, onOpenProject }) {
+  const prefersReduced = useReducedMotion();
+  const containerRef = useRef(null);
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  const featured = useMemo(() => {
+    const picked = [];
+    for (const name of SPOTLIGHT_NAMES) {
+      const match = projects.find((p) => p.name.toLowerCase() === name.toLowerCase());
+      if (match) picked.push(match);
+    }
+    return picked.length >= 2 ? picked : projects.slice(0, 4);
+  }, [projects]);
+
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ['start start', 'end end'],
+  });
+
+  useMotionValueEvent(scrollYProgress, 'change', (v) => {
+    if (prefersReduced || featured.length === 0) return;
+    const idx = Math.min(featured.length - 1, Math.floor(v * featured.length));
+    setActiveIdx((prev) => (prev === idx ? prev : idx));
+  });
+
+  if (featured.length === 0) return null;
+
+  const current = featured[activeIdx] || featured[0];
+
+  // Static accessible stacked showcase for reduced-motion users
+  if (prefersReduced) {
+    return (
+      <div className="max-w-7xl mx-auto px-6 sm:px-10 md:px-16 pb-24 space-y-14">
+        {featured.map((proj, idx) => (
+          <div
+            key={proj.id}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end border-b border-white/10 pb-12"
+          >
+            <div className="lg:col-span-8 aspect-[16/9] overflow-hidden bg-[#14110f]">
+              <img
+                src={proj.image}
+                alt={`${proj.name} — ${proj.location}`}
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="lg:col-span-4 space-y-3">
+              <p className="text-[10px] tracking-[0.34em] uppercase text-[#e2ba70]">
+                0{idx + 1} / 0{featured.length} · {proj.status}
+              </p>
+              <h3 className="font-display text-4xl font-light text-[#fffaf2]">{proj.name}</h3>
+              <p className="text-xs text-white/70">{proj.location} · {proj.specs}</p>
+              <button
+                type="button"
+                onClick={() => onOpenProject(proj)}
+                className="inline-flex items-center gap-2 pb-1 border-b border-[#e2ba70]/60 text-[10px] tracking-[0.24em] uppercase text-[#f5d48e] cursor-pointer"
+              >
+                <span>Inspect Visual</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative mb-24 sm:mb-32"
+      style={{ height: `${featured.length * 82}vh` }}
+    >
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#090807]">
+        {/* Smooth crossfading large-format architectural photographs */}
+        {featured.map((proj, idx) => {
+          const isActive = idx === activeIdx;
+          return (
+            <motion.div
+              key={proj.id}
+              initial={false}
+              animate={{
+                opacity: isActive ? 1 : 0,
+                scale: isActive ? 1 : 1.045,
+              }}
+              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute inset-0"
+              style={{ pointerEvents: isActive ? 'auto' : 'none' }}
+            >
+              <img
+                src={proj.image}
+                alt={`${proj.name} — ${proj.location}`}
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+              {/* Atmospheric editorial scrims */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(9,8,7,0.62) 0%, rgba(9,8,7,0.08) 38%, rgba(9,8,7,0.22) 66%, rgba(9,8,7,0.92) 100%)',
+                }}
+              />
+            </motion.div>
+          );
+        })}
+
+        {/* Minimal top index rail */}
+        <div className="absolute top-24 sm:top-28 inset-x-0 px-6 sm:px-10 md:px-16 z-10 flex items-center justify-between gap-4 pointer-events-none">
+          <p className="flex items-center gap-3 text-[10px] tracking-[0.38em] uppercase text-[#f0ce86]">
+            <span className="w-8 h-[1px] bg-[#e2ba70]" />
+            Signature Exhibition
+          </p>
+
+          <div className="flex items-center gap-3 pointer-events-auto">
+            {featured.map((proj, idx) => (
+              <button
+                key={proj.id}
+                type="button"
+                onClick={() => setActiveIdx(idx)}
+                aria-label={`Preview ${proj.name}`}
+                className={`h-[2px] transition-all duration-500 cursor-pointer ${
+                  idx === activeIdx ? 'w-10 bg-[#e2ba70]' : 'w-4 bg-white/30 hover:bg-white/60'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Minimal bottom editorial overlay */}
+        <div className="absolute bottom-10 sm:bottom-14 inset-x-0 px-6 sm:px-10 md:px-16 z-10">
+          <div className="max-w-7xl mx-auto border-t border-white/20 pt-6 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+              <p className="text-[10px] tracking-[0.36em] uppercase text-[#f0ce86] mb-2 tabular-nums">
+                {String(activeIdx + 1).padStart(2, '0')} / {String(featured.length).padStart(2, '0')}
+                {' · '}
+                {current.status}
+                {current.year && String(current.year).toLowerCase() !== String(current.status).toLowerCase()
+                  ? ` · ${current.year}`
+                  : ''}
+              </p>
+              <h3 className="font-display text-[clamp(2.4rem,5.4vw,4.8rem)] font-light text-[#fffaf2] leading-[0.94]">
+                {current.name}
+              </h3>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-white/80 mt-2.5">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#e2ba70]" />
+                  {current.location}
+                </span>
+                <span className="text-white/35">·</span>
+                <span>{current.type}</span>
+                <span className="text-white/35">·</span>
+                <span className="text-[#f5d48e]">{current.specs}</span>
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onOpenProject(current)}
+              className="self-start md:self-end inline-flex items-center gap-2.5 px-6 py-3 rounded-full border border-[#e2ba70]/65 bg-[#0b0908]/45 backdrop-blur-md text-[10px] tracking-[0.24em] uppercase text-[#f5d48e] hover:bg-[#e2ba70] hover:text-[#0b0a09] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>Inspect Architecture</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Complete Shakti Corporation Portfolio (23 verified developments + live Django API sync).
- * Uses a native accessible <dialog> lightbox with closedby="any" + pointer light-dismiss fallback.
+ * Combines a scroll-controlled Signature Exhibition band with a minimal open-grid archive
+ * and native accessible <dialog> lightbox.
  */
 const PortfolioSection = ({ projects = DEFAULT_PROJECTS, onOpenEnquiry }) => {
   const [filter, setFilter] = useState('All');
@@ -81,30 +265,33 @@ const PortfolioSection = ({ projects = DEFAULT_PROJECTS, onOpenEnquiry }) => {
     <section
       id="portfolio"
       aria-labelledby="portfolio-heading"
-      className="relative z-20 scroll-mt-20 bg-[#0b0908] border-t border-white/10 text-[#faf7f2] py-20 sm:py-28 px-5 sm:px-10 md:px-14"
+      className="relative z-20 scroll-mt-20 bg-[#0b0908] border-t border-white/10 text-[#faf7f2] pt-0 pb-24 sm:pb-32"
     >
-      <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+      {/* Large-format scroll-controlled signature showcase seamlessly extending the 3D gallery */}
+      <SignatureShowcaseBand projects={projects} onOpenProject={openProject} />
+
+      <div className="max-w-7xl mx-auto px-6 sm:px-10 md:px-16">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12 pb-6 border-b border-white/10">
           <div>
             <p className="text-[10px] tracking-[0.38em] uppercase text-[#e2ba70] mb-3">
-              Projects Portfolio
+              Complete Archive
             </p>
             <h2
               id="portfolio-heading"
-              className="font-display text-4xl sm:text-5xl md:text-6xl font-light text-[#fffaf2] leading-[0.98]"
+              className="font-display text-4xl sm:text-5xl md:text-6xl font-light text-[#fffaf2] leading-[0.96]"
             >
-              Shakti Corporation Developments
+              Shakti Developments
             </h2>
-            <p className="text-sm text-white/65 font-light mt-3 max-w-2xl">
-              Complete archive of {projects.length} developments across Surat, Bhavnagar, Antroli,
-              and Dahej / Bharuch — verified against the official Shakti Corporation profile.
+            <p className="text-sm text-white/60 font-light mt-3 max-w-2xl">
+              Explore all {projects.length} developments across Surat, Bhavnagar, Antroli, and
+              Dahej / Bharuch — verified against the official Shakti Corporation profile.
             </p>
           </div>
 
           <div
             role="tablist"
             aria-label="Filter projects by status"
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap gap-5 text-[10px] tracking-[0.22em] uppercase"
           >
             {FILTERS.map((f) => {
               const active = filter === f;
@@ -115,82 +302,70 @@ const PortfolioSection = ({ projects = DEFAULT_PROJECTS, onOpenEnquiry }) => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(f)}
-                  className={`px-4 py-2 rounded-full text-[10px] tracking-[0.2em] uppercase transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#e2ba70] text-[#0b0a09] font-semibold'
-                      : 'border border-white/15 text-white/75 hover:border-[#e2ba70]/60 hover:text-white'
+                  className={`relative pb-1.5 transition-colors cursor-pointer ${
+                    active ? 'text-[#f5d48e]' : 'text-white/55 hover:text-white'
                   }`}
                 >
                   {f} ({counts[f]})
+                  <span
+                    className={`absolute left-0 right-0 bottom-0 h-[1px] bg-[#e2ba70] transition-transform duration-300 origin-left ${
+                      active ? 'scale-x-100' : 'scale-x-0'
+                    }`}
+                  />
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+        {/* Open minimal architectural gallery grid (no heavy card chrome) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14">
           {visibleProjects.map((project, idx) => (
-            <article
-              key={`${project.id}-${project.name}`}
-              className="group bg-[#13100d] border border-white/10 hover:border-[#e2ba70]/50 transition-colors rounded-sm overflow-hidden flex flex-col"
-            >
+            <article key={`${project.id}-${project.name}`} className="group flex flex-col">
               <button
                 type="button"
                 onClick={() => openProject(project)}
-                className="relative aspect-[16/9] overflow-hidden bg-[#1b1612] w-full text-left cursor-pointer"
+                className="relative aspect-[16/10] overflow-hidden bg-[#171310] w-full text-left cursor-pointer mb-4 border border-white/8 group-hover:border-[#e2ba70]/45 transition-colors"
                 aria-label={`View details for ${project.name}`}
               >
                 <img
                   src={project.image}
                   alt={`${project.name} — ${project.location}`}
                   loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
+                  className="w-full h-full object-cover group-hover:scale-[1.045] transition-transform duration-700"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0b0908]/75 via-transparent to-transparent" />
-                <span
-                  className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[9px] tracking-[0.2em] uppercase backdrop-blur-md border ${
-                    project.status === 'Upcoming'
-                      ? 'bg-[#e2ba70]/90 text-[#0b0a09] border-[#e2ba70]'
-                      : project.status === 'Ongoing'
-                      ? 'bg-[#0c0a09]/75 text-[#f5d48e] border-[#e2ba70]/45'
-                      : 'bg-[#0c0a09]/75 text-white/90 border-white/25'
-                  }`}
-                >
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b0908]/65 via-transparent to-transparent" />
+                <span className="absolute bottom-3 left-3 text-[9px] tracking-[0.26em] uppercase text-[#f5d48e]">
                   {project.status === 'Completed' && project.year
                     ? `Completed · ${project.year}`
                     : project.status}
                 </span>
-                <span className="absolute bottom-3 right-3 p-1.5 rounded-full bg-[#0b0908]/65 border border-white/20 text-white/80 opacity-0 group-hover:opacity-100 transition-opacity">
+                <span className="absolute bottom-3 right-3 p-1.5 rounded-full bg-[#0b0908]/65 border border-white/20 text-white/85 opacity-0 group-hover:opacity-100 transition-opacity">
                   <Expand className="w-3.5 h-3.5" />
                 </span>
               </button>
 
-              <div className="p-5 flex-1 flex flex-col justify-between">
+              <div className="flex-1 flex flex-col justify-between border-b border-white/10 pb-5">
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-display text-2xl font-normal text-[#fffaf2] leading-snug">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="font-display text-2xl sm:text-[1.7rem] font-light text-[#fffaf2] leading-snug group-hover:text-[#f5d48e] transition-colors">
                       {project.name}
                     </h3>
-                    <span className="text-[10px] tracking-[0.2em] text-white/35 tabular-nums pt-1 shrink-0">
-                      #{String(idx + 1).padStart(2, '0')}
+                    <span className="text-[10px] tracking-[0.2em] text-white/35 tabular-nums shrink-0">
+                      {String(idx + 1).padStart(2, '0')}
                     </span>
                   </div>
-                  <p className="flex items-center gap-1.5 text-xs text-white/65 mt-1">
+                  <p className="flex items-center gap-1.5 text-xs text-white/60 mt-1">
                     <MapPin className="w-3.5 h-3.5 text-[#e2ba70]/85 shrink-0" />
                     <span>{project.location}</span>
                   </p>
-                  <p className="text-[10px] tracking-[0.18em] uppercase text-[#e2ba70]/85 mt-3">
-                    {project.type}
-                  </p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between gap-3">
-                  <p className="text-xs text-white/80 font-light">{project.specs}</p>
-                  {project.pdfPage && (
-                    <span className="text-[9px] tracking-[0.18em] uppercase text-white/35 shrink-0">
-                      P{project.pdfPage}
-                    </span>
-                  )}
+                <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-white/75 font-light">
+                  <span className="truncate">{project.specs}</span>
+                  <span className="text-[9px] tracking-[0.2em] uppercase text-[#e2ba70]/80 shrink-0">
+                    {project.type.split(' ')[0]}
+                  </span>
                 </div>
               </div>
             </article>

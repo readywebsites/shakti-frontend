@@ -20,7 +20,7 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -88,6 +88,26 @@ html.lenis body {
 
 .lenis.lenis-smooth iframe {
   pointer-events: none;
+}
+
+/* Subtle architectural scroll-cue breathing line (opt-in motion) */
+@keyframes scrollCuePulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scaleY(0.7);
+    transform-origin: top center;
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1);
+    transform-origin: top center;
+  }
+}
+
+.scroll-cue-line {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: scrollCuePulse 2.4s ease-in-out infinite;
+  }
 }
 
 /* Respect reduced motion cleanly without breaking instant final state */

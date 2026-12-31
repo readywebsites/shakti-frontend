@@ -120,12 +120,12 @@ function App() {
         trigger: trackRef.current,
         start: 'top top',
         end: 'bottom bottom',
-        scrub: reducedMotion ? 0.12 : 0.9,
+        scrub: reducedMotion ? 0.1 : 1.05,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
           scrollProgressRef.current = self.progress;
           const now = performance.now();
-          if (now - lastUiTickRef.current > 24 || self.progress <= 0.005 || self.progress >= 0.995) {
+          if (now - lastUiTickRef.current > 20 || self.progress <= 0.005 || self.progress >= 0.995) {
             lastUiTickRef.current = now;
             setScrollProgress(self.progress);
           }
@@ -200,6 +200,11 @@ function App() {
   }, []);
 
   const activeChapter = useMemo(() => {
+    // Prefer exact visibleRange match so right-rail indicator always aligns with active overlay
+    const exact = STORY_CHAPTERS.find(
+      (ch) => scrollProgress >= ch.visibleRange[0] && scrollProgress <= ch.visibleRange[1]
+    );
+    if (exact) return exact;
     let best = STORY_CHAPTERS[0];
     let minDist = Infinity;
     for (const ch of STORY_CHAPTERS) {
@@ -239,7 +244,7 @@ function App() {
 
         <main className="relative w-full">
           {/* ==================== 3D CONTINUOUS ARCHITECTURAL STORY TRACK ==================== */}
-          <div ref={trackRef} className="relative w-full h-[960vh]">
+          <div ref={trackRef} className="relative w-full h-[1120vh]">
             {use3D ? (
               <CanvasErrorBoundary
                 onError={() => setForceFallback(true)}
@@ -255,10 +260,10 @@ function App() {
                     shadows={quality.shadows ? 'soft' : false}
                     dpr={quality.dpr}
                     camera={{
-                      position: [21.0, 2.85, 25.0],
-                      fov: isMobile ? 64 : 43,
+                      position: [19.2, 3.25, 33.8],
+                      fov: isMobile ? 64 : 41,
                       near: 0.1,
-                      far: 380,
+                      far: 420,
                     }}
                     gl={{
                       antialias: gpuProfile.tier !== 'low',

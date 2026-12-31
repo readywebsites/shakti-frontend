@@ -36,8 +36,8 @@ function clampOutsideBuilding(pos, minGroundY = 1.05) {
   }
 }
 
-const PORTRAIT_HERO_POS = new THREE.Vector3(6.5, 6.2, 62.0);
-const PORTRAIT_HERO_TGT = new THREE.Vector3(0.0, 2.5, 0.0);
+const PORTRAIT_HERO_POS = new THREE.Vector3(4.8, 5.2, 70.0);
+const PORTRAIT_HERO_TGT = new THREE.Vector3(0.0, 3.8, 0.0);
 
 /**
  * Scroll-driven cinematic Catmull-Rom camera rig connecting Axiaa Avenue
@@ -199,8 +199,9 @@ const CameraRig = ({
     // Whisper-soft cinema crane drift while alive
     if (allowDrift && !reducedMotion) {
       const et = clock.getElapsedTime();
-      scratchPos.x += Math.sin(et * 0.32) * 0.085;
-      scratchPos.y += Math.cos(et * 0.25) * 0.04;
+      scratchPos.x += Math.sin(et * 0.28) * 0.095;
+      scratchPos.y += Math.cos(et * 0.22) * 0.045;
+      scratchTgt.y += Math.sin(et * 0.19) * 0.02;
     }
 
     clampOutsideBuilding(scratchPos, aspect < 0.78 ? 1.35 : 1.05);
@@ -211,8 +212,9 @@ const CameraRig = ({
       targetFov += 6;
     }
 
+    // Weighted cinema dolly damping: silkier at rest, responsive across wide arcs
     const dist = currentPos.current.distanceTo(scratchPos);
-    const speed = THREE.MathUtils.clamp(4.0 + dist * 0.14, 4.0, 6.8);
+    const speed = THREE.MathUtils.clamp(3.2 + dist * 0.11, 3.2, 5.6);
     const damp = reducedMotion ? 1.0 : 1 - Math.exp(-speed * delta);
 
     currentPos.current.lerp(scratchPos, damp);
