@@ -16,9 +16,6 @@ function ScrollToTopOnRoute() {
   const { pathname } = useLocation();
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-    if (window.lenis) {
-      window.lenis.scrollTo(0, { immediate: true });
-    }
   }, [pathname]);
   return null;
 }

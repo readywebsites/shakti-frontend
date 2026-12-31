@@ -11,6 +11,7 @@ import Loader from '../components/Loader';
 import StoryOverlay from '../components/three/StoryOverlay';
 import StaticShowcaseFallback from '../components/three/StaticShowcaseFallback';
 import CanvasErrorBoundary from '../components/three/CanvasErrorBoundary';
+import AnimatedStat from '../components/AnimatedStat';
 import SiteFooter from '../components/SiteFooter';
 import { STORY_CHAPTERS } from '../data/storyChapters';
 import { detectGpuProfile, getQualitySettings } from '../utils/gpuTier';
@@ -50,10 +51,11 @@ const GATEWAY_LINKS = [
 
 /**
  * HOME PAGE (/)
- * Preserves the complete Axiaa Avenue 3D architectural film experience (GLB untouched),
- * followed by a concise editorial gateway directing visitors cleanly to /about, /projects, and /contact.
+ * Restores the exact original Axiaa Avenue 3D cinematic experience (960vh track,
+ * untouched GLB, exact CameraRig + ArchitecturalWorld + Lenis/ScrollTrigger sync),
+ * followed by a serene closing brand gateway linking cleanly to /about, /projects, and /contact.
  */
-const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
+const HomePage = ({ companyInfo, milestones = [], onOpenEnquiry }) => {
   const [loading, setLoading] = useState(true);
   const [gpuProfile] = useState(() => detectGpuProfile());
   const [forceFallback, setForceFallback] = useState(() => !gpuProfile.webgl);
@@ -73,12 +75,21 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
   const use3D = gpuProfile.webgl && !forceFallback && !contextLost;
 
   const scrollProgressRef = useRef(0);
-  const postStoryProgressRef = useRef(0);
   const lenisRef = useRef(null);
   const trackRef = useRef(null);
   const lastUiTickRef = useRef(0);
 
+  // Exact original Lenis + GSAP ScrollTrigger scrub strictly bound to the 960vh story track,
+  // with safe cleanup + refresh so returning from /about, /projects, or /contact always resets cleanly.
   useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return undefined;
+
+    // Kill any leftover trigger from a previous mount (StrictMode or route switch)
+    ScrollTrigger.getById('axiaa-story-scroll')?.kill();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    scrollProgressRef.current = 0;
+
     const lenis = new Lenis({
       duration: reducedMotion ? 0.35 : 1.25,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -87,29 +98,23 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
     });
     lenisRef.current = lenis;
     window.lenis = lenis;
+    lenis.scrollTo(0, { immediate: true });
 
     const updateZone = () => {
       const y = window.scrollY;
-      const track = trackRef.current;
-      const storyEndY = track ? Math.max(0, track.offsetHeight - window.innerHeight * 0.45) : 0;
+      const el = trackRef.current;
+      const storyEndY = el ? Math.max(0, el.offsetHeight - window.innerHeight * 0.45) : 0;
       const inside = y < storyEndY;
       setInStoryZone((prev) => (prev === inside ? prev : inside));
-      if (!inside) {
-        setFreeMode(false);
-        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        postStoryProgressRef.current = Math.min(
-          1,
-          Math.max(0, (y - storyEndY) / Math.max(1, maxScroll - storyEndY))
-        );
-      } else {
-        postStoryProgressRef.current = 0;
-      }
+      if (!inside) setFreeMode(false);
     };
 
-    lenis.on('scroll', () => {
+    const onLenisScroll = () => {
       ScrollTrigger.update();
       updateZone();
-    });
+    };
+    lenis.on('scroll', onLenisScroll);
+
     const onTick = (time) => lenis.raf(time * 1000);
     gsap.ticker.add(onTick);
     gsap.ticker.lagSmoothing(0);
@@ -118,15 +123,15 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
     const tl = gsap.timeline({
       scrollTrigger: {
         id: 'axiaa-story-scroll',
-        trigger: trackRef.current,
+        trigger: track,
         start: 'top top',
         end: 'bottom bottom',
-        scrub: reducedMotion ? 0.1 : 1.05,
+        scrub: reducedMotion ? 0.12 : 0.9,
         invalidateOnRefresh: true,
         onUpdate: (self) => {
           scrollProgressRef.current = self.progress;
           const now = performance.now();
-          if (now - lastUiTickRef.current > 20 || self.progress <= 0.005 || self.progress >= 0.995) {
+          if (now - lastUiTickRef.current > 24 || self.progress <= 0.005 || self.progress >= 0.995) {
             lastUiTickRef.current = now;
             setScrollProgress(self.progress);
           }
@@ -134,17 +139,26 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
       },
     });
     tl.to(scrubObj, { p: 1, ease: 'none', duration: 1 });
+
+    // Ensure ScrollTrigger measures exact track bounds after route mount settles
+    const rafId = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+      updateZone();
+    });
+
     window.addEventListener('resize', updateZone, { passive: true });
     updateZone();
 
     return () => {
+      cancelAnimationFrame(rafId);
       window.removeEventListener('resize', updateZone);
       tl.scrollTrigger?.kill();
       tl.kill();
+      lenis.off('scroll', onLenisScroll);
       gsap.ticker.remove(onTick);
       lenis.destroy();
       lenisRef.current = null;
-      delete window.lenis;
+      if (window.lenis === lenis) delete window.lenis;
     };
   }, [reducedMotion]);
 
@@ -177,10 +191,6 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
   }, []);
 
   const activeChapter = useMemo(() => {
-    const exact = STORY_CHAPTERS.find(
-      (ch) => scrollProgress >= ch.visibleRange[0] && scrollProgress <= ch.visibleRange[1]
-    );
-    if (exact) return exact;
     let best = STORY_CHAPTERS[0];
     let minDist = Infinity;
     for (const ch of STORY_CHAPTERS) {
@@ -195,6 +205,7 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
   }, [scrollProgress]);
 
   const handleLoaderDone = useCallback(() => setLoading(false), []);
+  const topMilestones = milestones.slice(0, 4);
 
   return (
     <>
@@ -205,74 +216,70 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
       </AnimatePresence>
 
       <main className="relative w-full bg-[#0b0908] text-[#faf7f2]">
-        {/* Persistent live 3D Axiaa Avenue world strictly on the Home experience */}
-        {use3D ? (
-          <CanvasErrorBoundary
-            onError={() => setForceFallback(true)}
-            fallback={<StaticShowcaseFallback scrollProgress={scrollProgress} />}
-          >
-            <div
-              className="fixed inset-0 z-0 transition-opacity duration-700 pointer-events-none"
-              style={{ opacity: inStoryZone ? 1 : 0.38 }}
-              aria-hidden="true"
+        {/* ==================== ORIGINAL 960vh 3D CONTINUOUS ARCHITECTURAL STORY TRACK ==================== */}
+        <div ref={trackRef} className="relative w-full h-[960vh]">
+          {use3D ? (
+            <CanvasErrorBoundary
+              onError={() => setForceFallback(true)}
+              fallback={<StaticShowcaseFallback scrollProgress={scrollProgress} />}
             >
-              <Canvas
-                shadows={quality.shadows ? 'soft' : false}
-                dpr={quality.dpr}
-                camera={{
-                  position: [19.2, 3.25, 33.8],
-                  fov: isMobile ? 64 : 41,
-                  near: 0.1,
-                  far: 420,
-                }}
-                gl={{
-                  antialias: gpuProfile.tier !== 'low',
-                  powerPreference: 'high-performance',
-                  toneMapping: 4, // ACESFilmicToneMapping
-                  toneMappingExposure: 1.04,
-                }}
-                onCreated={handleCanvasCreated}
+              <div
+                className={`fixed inset-0 z-0 transition-opacity duration-500 ${
+                  inStoryZone ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                }`}
+                aria-hidden="true"
               >
-                <Suspense fallback={null}>
-                  <ArchitecturalWorld
-                    quality={quality}
-                    reducedMotion={reducedMotion}
-                    progressRef={scrollProgressRef}
-                  />
-                  <CameraRig
-                    progressRef={scrollProgressRef}
-                    postStoryProgressRef={postStoryProgressRef}
-                    postStoryMode={!inStoryZone}
-                    freeMode={freeMode}
-                    isMobile={isMobile}
-                    reducedMotion={reducedMotion}
-                    allowDrift={gpuProfile.tier !== 'low'}
-                  />
-                </Suspense>
-              </Canvas>
+                <Canvas
+                  shadows={quality.shadows ? 'soft' : false}
+                  dpr={quality.dpr}
+                  camera={{
+                    position: [21.0, 2.85, 25.0],
+                    fov: isMobile ? 64 : 43,
+                    near: 0.1,
+                    far: 380,
+                  }}
+                  gl={{
+                    antialias: gpuProfile.tier !== 'low',
+                    powerPreference: 'high-performance',
+                    toneMapping: 4, // ACESFilmicToneMapping
+                    toneMappingExposure: 1.04,
+                  }}
+                  onCreated={handleCanvasCreated}
+                >
+                  <Suspense fallback={null}>
+                    <ArchitecturalWorld
+                      quality={quality}
+                      reducedMotion={reducedMotion}
+                      progressRef={scrollProgressRef}
+                    />
+                    <CameraRig
+                      progressRef={scrollProgressRef}
+                      freeMode={freeMode}
+                      isMobile={isMobile}
+                      reducedMotion={reducedMotion}
+                      allowDrift={gpuProfile.tier !== 'low'}
+                    />
+                  </Suspense>
+                </Canvas>
+              </div>
+            </CanvasErrorBoundary>
+          ) : (
+            <div className={inStoryZone ? 'opacity-100' : 'opacity-0 pointer-events-none'}>
+              <StaticShowcaseFallback
+                scrollProgress={scrollProgress}
+                onRetry3D={
+                  gpuProfile.webgl
+                    ? () => {
+                        setContextLost(false);
+                        setForceFallback(false);
+                      }
+                    : undefined
+                }
+              />
             </div>
-          </CanvasErrorBoundary>
-        ) : (
-          <div
-            className="fixed inset-0 z-0 transition-opacity duration-700 pointer-events-none"
-            style={{ opacity: inStoryZone ? 1 : 0.32 }}
-          >
-            <StaticShowcaseFallback
-              scrollProgress={scrollProgress}
-              onRetry3D={
-                gpuProfile.webgl
-                  ? () => {
-                      setContextLost(false);
-                      setForceFallback(false);
-                    }
-                  : undefined
-              }
-            />
-          </div>
-        )}
+          )}
 
-        {/* ==================== 3D CONTINUOUS ARCHITECTURAL STORY TRACK ==================== */}
-        <div ref={trackRef} className="relative w-full h-[1120vh]">
+          {/* Minimal Editorial Overlays synchronized with 3D chapters */}
           {inStoryZone && !freeMode && (
             <StoryOverlay
               scrollProgress={scrollProgress}
@@ -284,6 +291,7 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
             />
           )}
 
+          {/* Right-Edge Vertical Chapter Rail (Desktop, story zone only) */}
           {inStoryZone && (
             <aside
               aria-label="Chapter progress"
@@ -322,6 +330,7 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
             </aside>
           )}
 
+          {/* Minimal Bottom Utility Bar */}
           {inStoryZone && (
             <div className="fixed bottom-4 sm:bottom-5 left-4 sm:left-9 right-4 sm:right-9 z-30 flex items-center justify-between pointer-events-none">
               {use3D ? (
@@ -361,17 +370,13 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
           )}
         </div>
 
-        {/* ==================== CONCISE EDITORIAL BRAND GATEWAY (Links to separate pages) ==================== */}
+        {/* ==================== CLOSING BRAND SECTION & PAGE GATEWAYS ==================== */}
         <section
           aria-labelledby="home-gateway-heading"
-          className="relative z-20 border-t border-white/12 px-6 sm:px-10 md:px-16 py-24 sm:py-32"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(11,9,8,0.58) 0%, rgba(11,9,8,0.92) 45%, rgba(9,8,7,0.98) 100%)',
-          }}
+          className="relative z-20 min-h-[85vh] flex flex-col justify-center bg-[#0b0908] border-t border-[#e2ba70]/20 px-6 sm:px-10 md:px-16 py-28 sm:py-36"
         >
-          <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-14 border-b border-white/12 mb-14">
+          <div className="max-w-7xl mx-auto w-full space-y-20">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-10 pb-14 border-b border-white/12">
               <div className="max-w-2xl">
                 <p className="flex items-center gap-3 text-[10px] tracking-[0.42em] uppercase text-[#e2ba70] mb-4">
                   <span className="w-8 h-[1px] bg-[#e2ba70]" />
@@ -379,11 +384,11 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
                 </p>
                 <h2
                   id="home-gateway-heading"
-                  className="font-display text-[clamp(2.8rem,6vw,5.2rem)] font-light text-[#fffaf2] leading-[0.94]"
+                  className="font-display text-[clamp(2.9rem,6.4vw,5.6rem)] font-light text-[#fffaf2] leading-[0.92]"
                 >
                   {companyInfo.tagline}.
                 </h2>
-                <p className="text-sm sm:text-base text-white/72 font-light leading-relaxed mt-4 max-w-xl">
+                <p className="text-sm sm:text-base text-white/75 font-light leading-relaxed mt-5 max-w-xl">
                   {companyInfo.overviewText}
                 </p>
               </div>
@@ -393,19 +398,34 @@ const HomePage = ({ companyInfo, milestones, onOpenEnquiry }) => {
                   to="/projects"
                   className="px-7 py-3.5 rounded-full bg-[#e2ba70] text-[#0b0a09] text-[10px] font-semibold tracking-[0.24em] uppercase hover:bg-[#f2d8a7] transition-colors"
                 >
-                  View Portfolio
+                  Explore Projects
                 </Link>
                 <button
                   type="button"
                   onClick={() => jumpToChapter(0)}
                   className="px-6 py-3.5 rounded-full border border-white/25 text-[10px] tracking-[0.24em] uppercase text-white/85 hover:border-[#e2ba70] hover:text-[#f5d48e] transition-colors cursor-pointer"
                 >
-                  Replay Film
+                  Replay 3D Tour
                 </button>
               </div>
             </div>
 
-            {/* 3 distinct portal doorways to /about, /projects, and /contact */}
+            {topMilestones.length > 0 && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 pb-6">
+                {topMilestones.map((m) => (
+                  <div key={m.label} className="border-t border-[#e2ba70]/35 pt-5">
+                    <p className="font-display text-4xl sm:text-5xl font-light text-[#f5d48e] leading-none">
+                      <AnimatedStat value={m.value} />
+                    </p>
+                    <p className="text-[10px] tracking-[0.24em] uppercase text-white/70 mt-3">
+                      {m.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 3 elegant page portals to /about, /projects, and /contact */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
               {GATEWAY_LINKS.map((item) => (
                 <Link key={item.to} to={item.to} className="group block">
