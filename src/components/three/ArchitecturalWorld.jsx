@@ -384,8 +384,7 @@ const AxiaaAvenueGLB = ({ quality, reducedMotion }) => {
 
   useFrame(({ clock }) => {
     if (reducedMotion || !logoMatRef.current) return;
-    const t = clock.getElapsedTime();
-    logoMatRef.current.emissiveIntensity = 0.5 + Math.sin(t * 0.65) * 0.08;
+    logoMatRef.current.emissiveIntensity = 0.45 + Math.sin(clock.getElapsedTime() * 0.72) * 0.06;
   });
 
   return (
@@ -404,10 +403,10 @@ const AxiaaAvenueGLB = ({ quality, reducedMotion }) => {
           map={apronColorTex}
           normalMap={apronNormalTex}
           normalScale={[0.35, 0.35]}
-          color="#b8bd94"
-          roughness={0.94}
+          color="#a8ad88"
+          roughness={0.96}
           metalness={0.0}
-          envMapIntensity={0.28}
+          envMapIntensity={0.14}
         />
       </mesh>
     </group>
@@ -617,8 +616,7 @@ const LightSkyEnvironment = ({ intensity = 1.0 }) => {
  * Equirectangular golden-hour sky dome + soft atmospheric sun disk halo sprite
  * aligned to the warm HDR key sun direction.
  */
-const GoldenSunsetSkyDome = ({ haloMatRef, reducedMotion = false }) => {
-  const domeRef = useRef();
+const GoldenSunsetSkyDome = () => {
   const skyTex = useLoader(THREE.TextureLoader, SKY_BG_PATH);
   const preparedSky = useMemo(() => {
     const t = skyTex.clone();
@@ -629,12 +627,6 @@ const GoldenSunsetSkyDome = ({ haloMatRef, reducedMotion = false }) => {
   }, [skyTex]);
 
   useEffect(() => () => preparedSky.dispose(), [preparedSky]);
-
-  useFrame(({ clock }) => {
-    if (reducedMotion || !domeRef.current) return;
-    // Ultra-slow cloud rotation bringing the sky alive without ever feeling busy
-    domeRef.current.rotation.y = Math.PI * 0.87 + clock.getElapsedTime() * 0.0022;
-  });
 
   const sunHaloTex = useMemo(() => {
     const c = document.createElement('canvas');
@@ -657,7 +649,7 @@ const GoldenSunsetSkyDome = ({ haloMatRef, reducedMotion = false }) => {
 
   return (
     <group>
-      <mesh ref={domeRef} position={[0, -2, 0]} rotation={[0, Math.PI * 0.87, 0]}>
+      <mesh position={[0, -2, 0]} rotation={[0, Math.PI * 0.87, 0]}>
         <sphereGeometry args={[210, 48, 32]} />
         <meshBasicMaterial
           map={preparedSky}
@@ -667,9 +659,8 @@ const GoldenSunsetSkyDome = ({ haloMatRef, reducedMotion = false }) => {
           toneMapped={false}
         />
       </mesh>
-      <sprite position={[-98, 22, -46]} scale={[88, 88, 1]}>
+      <sprite position={[-98, 22, -46]} scale={[84, 84, 1]}>
         <spriteMaterial
-          ref={haloMatRef}
           map={sunHaloTex}
           transparent
           opacity={0.55}
@@ -703,9 +694,7 @@ const AtmosphericMotes = ({ count = 80, reducedMotion }) => {
 
   useFrame(({ clock }) => {
     if (reducedMotion || !ref.current) return;
-    const t = clock.getElapsedTime();
-    ref.current.rotation.y = t * 0.008;
-    ref.current.position.y = Math.sin(t * 0.24) * 0.16;
+    ref.current.rotation.y = clock.getElapsedTime() * 0.008;
   });
 
   return (
@@ -726,112 +715,14 @@ const AtmosphericMotes = ({ count = 80, reducedMotion }) => {
 };
 
 const ArchitecturalWorld = ({ quality, reducedMotion = false, progressRef }) => {
-  const sunLightRef = useRef();
-  const rimLightRef = useRef();
-  const hemiLightRef = useRef();
-  const fogRef = useRef();
-  const bgRef = useRef();
-  const sunHaloMatRef = useRef();
-  const bollardWarmthRef = useRef();
-
-  // Subtle scroll-linked golden-hour -> amber-twilight -> dusk cinematography
-  // (runs inside useFrame with zero React re-renders)
-  const colorDayBg = useMemo(() => new THREE.Color('#c89c7c'), []);
-  const colorAmberBg = useMemo(() => new THREE.Color('#be8a63'), []);
-  const colorGalleryBg = useMemo(() => new THREE.Color('#6f584c'), []);
-  const colorDuskBg = useMemo(() => new THREE.Color('#7f6965'), []);
-  const scratchBg = useMemo(() => new THREE.Color(), []);
-
-  const sunDayCol = useMemo(() => new THREE.Color('#ffd9a8'), []);
-  const sunAmberCol = useMemo(() => new THREE.Color('#ffbe78'), []);
-  const sunDuskCol = useMemo(() => new THREE.Color('#ffbe88'), []);
-  const scratchSunCol = useMemo(() => new THREE.Color(), []);
-
-  useFrame(({ clock }) => {
-    const p = THREE.MathUtils.clamp(progressRef?.current ?? 0, 0, 1);
-    const t = reducedMotion ? 0 : clock.getElapsedTime();
-
-    // Smooth atmospheric arc: Golden Afternoon -> Warm Raking Amber -> Intimate Gallery Twilight -> Dusk Vista
-    let sunX = -24;
-    let sunY = 13.0;
-    let sunZ = 20;
-    let sunIntensity = 3.05;
-    let hemiIntensity = 0.92;
-    let fogNear = 42;
-    let fogFar = 128;
-
-    if (p < 0.44) {
-      // Hero -> Architecture -> Tower close-up: sun swings slightly lower for deep terracotta relief
-      const u = THREE.MathUtils.smoothstep(p, 0.0, 0.44);
-      scratchBg.lerpColors(colorDayBg, colorAmberBg, u);
-      scratchSunCol.lerpColors(sunDayCol, sunAmberCol, u);
-      sunX = THREE.MathUtils.lerp(-24, -29, u);
-      sunY = THREE.MathUtils.lerp(13.5, 9.8, u);
-      sunZ = THREE.MathUtils.lerp(20, 15, u);
-      sunIntensity = THREE.MathUtils.lerp(3.05, 3.35, u);
-      hemiIntensity = THREE.MathUtils.lerp(0.94, 0.8, u);
-      fogNear = THREE.MathUtils.lerp(42, 36, u);
-      fogFar = THREE.MathUtils.lerp(130, 118, u);
-    } else if (p < 0.74) {
-      // Transition -> Exhibition Court: calm atmospheric amber-twilight so illuminated gallery monoliths pop
-      const u = THREE.MathUtils.smoothstep(p, 0.44, 0.56);
-      scratchBg.lerpColors(colorAmberBg, colorGalleryBg, u);
-      scratchSunCol.lerpColors(sunAmberCol, sunDuskCol, u);
-      sunX = THREE.MathUtils.lerp(-29, -38, u);
-      sunY = THREE.MathUtils.lerp(9.8, 10.5, u);
-      sunZ = THREE.MathUtils.lerp(15, 22, u);
-      sunIntensity = THREE.MathUtils.lerp(3.35, 2.25, u);
-      hemiIntensity = THREE.MathUtils.lerp(0.8, 0.72, u);
-      fogNear = THREE.MathUtils.lerp(36, 30, u);
-      fogFar = THREE.MathUtils.lerp(118, 98, u);
-    } else {
-      // Return arc -> Brand Story -> Final Enquiry: serene luminous golden-blue dusk
-      const u = THREE.MathUtils.smoothstep(p, 0.74, 0.88);
-      scratchBg.lerpColors(colorGalleryBg, colorDuskBg, u);
-      scratchSunCol.copy(sunDuskCol);
-      sunX = THREE.MathUtils.lerp(-38, -22, u);
-      sunY = THREE.MathUtils.lerp(10.5, 11.2, u);
-      sunZ = THREE.MathUtils.lerp(22, 19, u);
-      sunIntensity = THREE.MathUtils.lerp(2.25, 2.85, u);
-      hemiIntensity = THREE.MathUtils.lerp(0.72, 0.86, u);
-      fogNear = THREE.MathUtils.lerp(30, 42, u);
-      fogFar = THREE.MathUtils.lerp(98, 132, u);
-    }
-
-    if (bgRef.current) bgRef.current.copy(scratchBg);
-    if (fogRef.current) {
-      fogRef.current.color.copy(scratchBg);
-      fogRef.current.near = fogNear;
-      fogRef.current.far = fogFar;
-    }
-    if (sunLightRef.current) {
-      sunLightRef.current.position.set(sunX, sunY, sunZ);
-      sunLightRef.current.color.copy(scratchSunCol);
-      sunLightRef.current.intensity = sunIntensity;
-    }
-    if (hemiLightRef.current) {
-      hemiLightRef.current.intensity = hemiIntensity;
-    }
-    if (rimLightRef.current) {
-      rimLightRef.current.intensity = p > 0.7 ? 1.15 : 0.88;
-    }
-    if (bollardWarmthRef.current) {
-      const shimmer = 1 + Math.sin(t * 0.9) * 0.04;
-      bollardWarmthRef.current.intensity = (p > 0.65 ? 4.4 : 3.6) * shimmer;
-    }
-    if (sunHaloMatRef.current) {
-      sunHaloMatRef.current.opacity = 0.5 + Math.sin(t * 0.4) * 0.04;
-    }
-  });
-
   return (
     <>
       {/* Subtle warm golden-peach horizon haze dissolving edges seamlessly into sunset */}
-      <color ref={bgRef} attach="background" args={['#c89c7c']} />
-      <fog ref={fogRef} attach="fog" args={['#c89c7c', 42, 130]} />
+      <color attach="background" args={['#c89c7c']} />
+      <fog attach="fog" args={['#c89c7c', 38, 120]} />
 
       {/* Dramatic 360-degree golden-hour sunset cloud dome + sun halo */}
-      <GoldenSunsetSkyDome haloMatRef={sunHaloMatRef} reducedMotion={reducedMotion} />
+      <GoldenSunsetSkyDome />
 
       {/* Adaptive environment lighting: true HDR on desktop, 82 KB JPG equirect on mobile/low tier */}
       {quality.useHdrEnv ? (
@@ -845,13 +736,12 @@ const ArchitecturalWorld = ({ quality, reducedMotion = false, progressRef }) => 
       )}
 
       {/* Calibrated Golden-Hour Architectural Lighting (warm key sun + cool dusk rim) */}
-      <hemisphereLight ref={hemiLightRef} args={['#ffd9b2', '#564d42', 0.92]} />
+      <hemisphereLight args={['#ffd6ad', '#383029', 0.74]} />
 
       <directionalLight
-        ref={sunLightRef}
-        position={[-24, 13.5, 20]}
-        intensity={3.05}
-        color="#ffd9a8"
+        position={[-24, 12.5, 20]}
+        intensity={3.0}
+        color="#ffd29a"
         castShadow={quality.shadows}
         shadow-mapSize-width={quality.shadowMapSize}
         shadow-mapSize-height={quality.shadowMapSize}
@@ -867,22 +757,15 @@ const ArchitecturalWorld = ({ quality, reducedMotion = false, progressRef }) => 
       />
 
       {/* Cool dusk sky rim light for rich architectural warm/cool depth */}
-      <directionalLight ref={rimLightRef} position={[24, 14, -14]} intensity={0.88} color="#8fb4e8" />
+      <directionalLight position={[24, 14, -14]} intensity={0.84} color="#8fb4e8" />
 
       {/* Subtle grazing rim highlighting the tower terracotta right return & corner showroom */}
-      <directionalLight position={[28, 7, 12]} intensity={0.55} color="#f5c690" />
+      <directionalLight position={[28, 7, 12]} intensity={0.5} color="#f5c690" />
 
       {/* Soft warm showroom spill bounce onto the granite promenade */}
-      <pointLight
-        ref={bollardWarmthRef}
-        position={[12.2, 1.35, 1.8]}
-        color="#ffcf82"
-        intensity={3.6}
-        distance={9}
-        decay={2}
-      />
-      <pointLight position={[4.5, 1.25, 1.6]} color="#ffd490" intensity={2.6} distance={9.5} decay={2} />
-      <pointLight position={[-4.5, 1.25, 1.6]} color="#ffd490" intensity={2.4} distance={9.5} decay={2} />
+      <pointLight position={[12.2, 1.35, 1.8]} color="#ffcf82" intensity={3.6} distance={8.5} decay={2} />
+      <pointLight position={[4.5, 1.25, 1.6]} color="#ffd490" intensity={2.4} distance={9} decay={2} />
+      <pointLight position={[-4.5, 1.25, 1.6]} color="#ffd490" intensity={2.2} distance={9} decay={2} />
 
       {/* Preserved Approved Blender-Exported Axiaa Avenue GLB + v5 PBR Upgrades */}
       <AxiaaAvenueGLB quality={quality} reducedMotion={reducedMotion} />
@@ -891,7 +774,7 @@ const ArchitecturalWorld = ({ quality, reducedMotion = false, progressRef }) => 
       <ProjectExhibition3D progressRef={progressRef} reducedMotion={reducedMotion} />
 
       {/* Subtle drifting sunlit dust motes (desktop only) */}
-      {quality.enableMotes && <AtmosphericMotes count={96} reducedMotion={reducedMotion} />}
+      {quality.enableMotes && <AtmosphericMotes count={80} reducedMotion={reducedMotion} />}
     </>
   );
 };

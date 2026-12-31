@@ -48,8 +48,6 @@ const ProjectExhibition3D = ({ progressRef, reducedMotion = false }) => {
 
   const groupRefs = useRef([]);
   const ledRefs = useRef([]);
-  const photoMatRefs = useRef([]);
-  const glowMatRefs = useRef([]);
 
   useFrame(({ clock }) => {
     const p = progressRef?.current ?? 0;
@@ -58,59 +56,23 @@ const ProjectExhibition3D = ({ progressRef, reducedMotion = false }) => {
     EXHIBITION_PROJECTS.forEach((proj, i) => {
       const grp = groupRefs.current[i];
       const led = ledRefs.current[i];
-      const photoMat = photoMatRefs.current[i];
-      const glowMat = glowMatRefs.current[i];
       const mid = (proj.peakRange[0] + proj.peakRange[1]) * 0.5;
       const dist = Math.abs(p - mid);
-      const focus = THREE.MathUtils.clamp(1 - dist / 0.095, 0, 1);
+      const focus = THREE.MathUtils.clamp(1 - dist / 0.085, 0, 1);
       const smooth = focus * focus * (3 - 2 * focus);
 
       if (grp) {
-        const hoverY = reducedMotion ? 0 : Math.sin(t * 0.5 + i * 1.4) * 0.022 * smooth;
+        const hoverY = reducedMotion ? 0 : Math.sin(t * 0.55 + i * 1.4) * 0.025 * smooth;
         grp.position.y = hoverY;
       }
       if (led) {
-        led.emissiveIntensity = 0.52 + smooth * 1.35;
-      }
-      if (photoMat) {
-        // Active monolith glows crisp & rich; neighboring panels settle softly into twilight
-        photoMat.emissiveIntensity = 0.18 + smooth * 0.24;
-      }
-      if (glowMat) {
-        glowMat.opacity = 0.38 + smooth * 0.52;
+        led.emissiveIntensity = 0.65 + smooth * 1.15;
       }
     });
   });
 
   return (
     <group name="Shakti_Project_Exhibition_Court">
-      {/* Cohesive dark-basalt gallery promenade uniting the three exhibition monoliths */}
-      <group name="Exhibition_Walkway" position={[-40.5, 0, 16.4]}>
-        <mesh position={[0, 0.012, 0]} receiveShadow>
-          <boxGeometry args={[30.5, 0.03, 4.6]} />
-          <meshStandardMaterial color="#181512" roughness={0.86} metalness={0.1} envMapIntensity={0.45} />
-        </mesh>
-        {/* Subtle recessed champagne-gold linear floor guide strip */}
-        <mesh position={[0, 0.03, 2.05]}>
-          <boxGeometry args={[28.4, 0.01, 0.05]} />
-          <meshStandardMaterial
-            color="#f5d48e"
-            emissive="#e2b45e"
-            emissiveIntensity={0.75}
-            toneMapped={false}
-          />
-        </mesh>
-        <mesh position={[0, 0.03, -2.05]}>
-          <boxGeometry args={[28.4, 0.01, 0.05]} />
-          <meshStandardMaterial
-            color="#f5d48e"
-            emissive="#e2b45e"
-            emissiveIntensity={0.45}
-            toneMapped={false}
-          />
-        </mesh>
-      </group>
-
       {EXHIBITION_PROJECTS.map((proj, idx) => (
         <group
           key={proj.id}
@@ -119,7 +81,7 @@ const ProjectExhibition3D = ({ progressRef, reducedMotion = false }) => {
         >
           {/* Low stepped dark-basalt architectural plinth anchored into meadow */}
           <mesh position={[0, 0.14, 0]} castShadow receiveShadow>
-            <boxGeometry args={[FRAME_W + 1.3, 0.28, 1.45]} />
+            <boxGeometry args={[FRAME_W + 1.1, 0.28, 1.35]} />
             <meshStandardMaterial
               color="#1b1815"
               roughness={0.82}
@@ -128,7 +90,7 @@ const ProjectExhibition3D = ({ progressRef, reducedMotion = false }) => {
             />
           </mesh>
           <mesh position={[0, 0.31, 0]} castShadow receiveShadow>
-            <boxGeometry args={[FRAME_W + 0.65, 0.08, 0.88]} />
+            <boxGeometry args={[FRAME_W + 0.55, 0.08, 0.82]} />
             <meshStandardMaterial
               color="#26221e"
               roughness={0.62}
@@ -137,30 +99,10 @@ const ProjectExhibition3D = ({ progressRef, reducedMotion = false }) => {
             />
           </mesh>
 
-          {/* Flanking minimalist architectural uplight bollards */}
-          {[-FRAME_W * 0.54, FRAME_W * 0.54].map((bx, bi) => (
-            <group key={bi} position={[bx, 0, 0.88]}>
-              <mesh position={[0, 0.26, 0]} castShadow>
-                <boxGeometry args={[0.07, 0.52, 0.07]} />
-                <meshStandardMaterial color="#231f1b" roughness={0.38} metalness={0.74} />
-              </mesh>
-              <mesh position={[0, 0.49, 0]}>
-                <boxGeometry args={[0.076, 0.045, 0.076]} />
-                <meshStandardMaterial
-                  color="#ffe4b0"
-                  emissive="#ffca6d"
-                  emissiveIntensity={2.0}
-                  toneMapped={false}
-                />
-              </mesh>
-            </group>
-          ))}
-
-          {/* Soft golden uplight pool spilled onto walkway around plinth */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.032, 0.72]}>
-            <planeGeometry args={[FRAME_W + 3.2, 4.2]} />
+          {/* Soft golden uplight pool spilled onto grass around plinth */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0.65]}>
+            <planeGeometry args={[FRAME_W + 2.8, 3.8]} />
             <meshBasicMaterial
-              ref={(el) => (glowMatRefs.current[idx] = el)}
               map={glowTex}
               transparent
               opacity={0.72}
@@ -216,12 +158,11 @@ const ProjectExhibition3D = ({ progressRef, reducedMotion = false }) => {
             <mesh position={[0, FRAME_CENTER_Y, 0.01]}>
               <planeGeometry args={[FRAME_W, FRAME_H]} />
               <meshStandardMaterial
-                ref={(el) => (photoMatRefs.current[idx] = el)}
                 map={textures[idx]}
                 roughness={0.42}
                 metalness={0.04}
                 envMapIntensity={0.38}
-                emissive="#1e1812"
+                emissive="#1a1510"
                 emissiveMap={textures[idx]}
                 emissiveIntensity={0.28}
               />
