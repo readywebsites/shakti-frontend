@@ -1,5 +1,7 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowDownRight, ArrowRight, ArrowUpRight, Mail, MapPin, Phone } from 'lucide-react';
+import { getProjectSlug } from '../../utils/projectSlug';
 import {
   EXHIBITION_PROJECTS,
   STORY_CHAPTERS,
@@ -24,7 +26,6 @@ function layerStyle(weight, shift, xOffset = 0, yOffset = 24) {
 const StoryOverlay = ({
   scrollProgress = 0,
   onJumpToChapter,
-  onJumpToSection,
   onOpenEnquiry,
   milestones = [],
   companyInfo,
@@ -140,14 +141,13 @@ const StoryOverlay = ({
                 <span>Begin Journey</span>
                 <ArrowDownRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:translate-y-0.5" />
               </button>
-              <button
-                type="button"
-                onClick={() => onJumpToSection?.('portfolio')}
-                className="pointer-events-auto inline-flex items-center gap-2 px-5 py-3.5 rounded-full border border-white/25 bg-[#0a0908]/40 backdrop-blur-md text-[10px] tracking-[0.24em] uppercase text-white/90 hover:border-[#e2ba70] hover:text-[#f2d8a7] transition-colors whitespace-nowrap cursor-pointer"
+              <Link
+                to="/projects"
+                className="pointer-events-auto inline-flex items-center gap-2 px-5 py-3.5 rounded-full border border-white/25 bg-[#0a0908]/40 backdrop-blur-md text-[10px] tracking-[0.24em] uppercase text-white/90 hover:border-[#e2ba70] hover:text-[#f2d8a7] transition-colors whitespace-nowrap"
               >
                 <span>Portfolio</span>
                 <ArrowRight className="w-3.5 h-3.5" />
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -310,14 +310,13 @@ const StoryOverlay = ({
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onJumpToSection?.('portfolio')}
-                className="pointer-events-auto self-start sm:self-end inline-flex items-center gap-2 pb-1 border-b border-[#e2ba70]/60 text-[10px] tracking-[0.26em] uppercase text-[#f5d48e] hover:border-[#f5d48e] transition-colors cursor-pointer whitespace-nowrap"
+              <Link
+                to={`/projects/${getProjectSlug(proj)}`}
+                className="pointer-events-auto self-start sm:self-end inline-flex items-center gap-2 pb-1 border-b border-[#e2ba70]/60 text-[10px] tracking-[0.26em] uppercase text-[#f5d48e] hover:border-[#f5d48e] transition-colors whitespace-nowrap"
               >
-                <span>View All Projects</span>
+                <span>Explore Project</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
+              </Link>
             </div>
           </section>
         );
@@ -420,13 +419,12 @@ const StoryOverlay = ({
                 <span>Enquire Now</span>
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
               </button>
-              <button
-                type="button"
-                onClick={() => onJumpToSection?.('company')}
-                className="px-6 py-3.5 rounded-full border border-white/25 bg-[#0a0908]/45 backdrop-blur-md text-white/90 text-[10px] tracking-[0.22em] uppercase hover:border-[#e2ba70] hover:text-[#f2d8a7] transition-colors whitespace-nowrap cursor-pointer"
+              <Link
+                to="/about"
+                className="px-6 py-3.5 rounded-full border border-white/25 bg-[#0a0908]/45 backdrop-blur-md text-white/90 text-[10px] tracking-[0.22em] uppercase hover:border-[#e2ba70] hover:text-[#f2d8a7] transition-colors whitespace-nowrap"
               >
                 Our Story
-              </button>
+              </Link>
               <button
                 type="button"
                 onClick={() => onJumpToChapter?.(0)}

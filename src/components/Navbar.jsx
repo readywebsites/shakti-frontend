@@ -1,40 +1,38 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const NAV_ITEMS = [
-  { id: 'home', label: 'Home' },
-  { id: 'about', label: 'About' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'contact', label: 'Contact' },
+  { to: '/', label: 'Home', end: true },
+  { to: '/about', label: 'About', end: false },
+  { to: '/projects', label: 'Projects', end: false },
+  { to: '/contact', label: 'Contact', end: false },
 ];
 
 /**
- * Minimal luxury navigation matching Shakti Corporation's editorial direction:
- * Home · About · Projects · Contact.
+ * Persistent responsive multi-page navigation using React Router <NavLink>.
+ * Home (/) · About (/about) · Projects (/projects) · Contact (/contact).
  */
-const Navbar = ({
-  scrollProgress = 0,
-  inStoryZone = true,
-  activeNav = 'home',
-  onJumpToChapter,
-  onJumpToSection,
-  onOpenEnquiry,
-}) => {
+const Navbar = ({ onOpenEnquiry }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const isScrolled = scrollProgress > 0.04 || !inStoryZone;
+  const [scrolled, setScrolled] = useState(false);
+  const location = useLocation();
+  const isHome = location.pathname === '/';
 
-  const handleSelect = (id) => {
-    setIsOpen(false);
-    if (id === 'home') {
-      onJumpToChapter?.(0);
-    } else if (id === 'about') {
-      onJumpToSection?.('company');
-    } else if (id === 'projects') {
-      onJumpToSection?.('portfolio');
-    } else if (id === 'contact') {
-      onJumpToSection?.('contact-footer');
-    }
-  };
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   return (
     <>
@@ -42,19 +40,19 @@ const Navbar = ({
         className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${
           isOpen
             ? 'bg-transparent'
-            : isScrolled
-            ? 'bg-[#090807]/88 backdrop-blur-md border-b border-white/10'
+            : scrolled || !isHome
+            ? 'bg-[#090807]/90 backdrop-blur-md border-b border-white/10'
             : 'bg-gradient-to-b from-[#090807]/72 via-[#090807]/28 to-transparent'
         }`}
       >
         <nav
           aria-label="Primary"
-          className="flex items-center justify-between px-5 sm:px-9 md:px-12 py-4 sm:py-5 text-[#faf7f2]"
+          className="flex items-center justify-between px-5 sm:px-9 md:px-14 py-4 sm:py-5 text-[#faf7f2]"
         >
-          <button
-            type="button"
-            onClick={() => handleSelect('home')}
-            className="flex items-center gap-3 group z-50 relative cursor-pointer text-left"
+          <Link
+            to="/"
+            onClick={() => setIsOpen(false)}
+            className="flex items-center gap-3 group z-50 relative text-left"
           >
             <img
               src="/vector.svg"
@@ -69,29 +67,32 @@ const Navbar = ({
                 Corporation
               </span>
             </div>
-          </button>
+          </Link>
 
           <div className="hidden md:flex items-center gap-9 text-[11px] tracking-[0.24em] uppercase">
-            {NAV_ITEMS.map((item) => {
-              const active = activeNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelect(item.id)}
-                  className={`relative py-1 transition-colors cursor-pointer ${
-                    active ? 'text-[#f2d8a7]' : 'text-white/78 hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                  <span
-                    className={`absolute left-0 right-0 -bottom-0.5 h-[1px] bg-[#e2ba70] transition-transform duration-300 origin-left ${
-                      active ? 'scale-x-100' : 'scale-x-0'
-                    }`}
-                  />
-                </button>
-              );
-            })}
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `relative py-1 transition-colors ${
+                    isActive ? 'text-[#f2d8a7]' : 'text-white/75 hover:text-white'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    {item.label}
+                    <span
+                      className={`absolute left-0 right-0 -bottom-0.5 h-[1px] bg-[#e2ba70] transition-transform duration-300 origin-left ${
+                        isActive ? 'scale-x-100' : 'scale-x-0'
+                      }`}
+                    />
+                  </>
+                )}
+              </NavLink>
+            ))}
           </div>
 
           <div className="flex items-center gap-3 z-50 relative">
@@ -131,25 +132,28 @@ const Navbar = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
+            transition={{ duration: 0.3 }}
             className="fixed inset-0 z-40 bg-[#090807]/96 backdrop-blur-xl flex flex-col items-center justify-center gap-7 px-6"
           >
             {NAV_ITEMS.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelect(item.id)}
-                className={`font-display text-4xl sm:text-5xl font-light tracking-[0.06em] transition-colors cursor-pointer ${
-                  activeNav === item.id
-                    ? 'text-[#e2ba70]'
-                    : 'text-[#faf7f2]/88 hover:text-white'
-                }`}
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                onClick={() => setIsOpen(false)}
+                className={({ isActive }) =>
+                  `font-display text-4xl sm:text-5xl font-light tracking-[0.06em] transition-colors ${
+                    isActive
+                      ? 'text-[#e2ba70]'
+                      : 'text-[#faf7f2]/88 hover:text-white'
+                  }`
+                }
               >
                 <span className="text-xs font-sans tracking-[0.3em] text-[#e2ba70]/70 mr-3 align-middle">
                   0{idx + 1}
                 </span>
                 {item.label}
-              </button>
+              </NavLink>
             ))}
 
             <button

@@ -13,10 +13,10 @@ function normalizeApiProject(p, idx) {
   const localMatch = STATIC_PROJECTS.find(
     (s) => s.name.toLowerCase() === String(p.name || '').toLowerCase()
   );
-  const altImage =
-    p.gallery_images?.[0]?.image ||
-    localMatch?.altImage ||
-    null;
+  const galleryImages = Array.isArray(p.gallery_images)
+    ? p.gallery_images.map((g) => (typeof g === 'string' ? g : g?.image)).filter(Boolean)
+    : [];
+  const altImage = galleryImages[0] || localMatch?.altImage || null;
 
   return {
     id: p.id ?? localMatch?.id ?? idx + 1,
@@ -33,6 +33,7 @@ function normalizeApiProject(p, idx) {
     description: p.description || '',
     image: p.image || p.featured_image_url || localMatch?.image || '',
     altImage,
+    galleryImages,
     note: localMatch?.note || null,
     isFeatured: Boolean(p.is_featured),
   };

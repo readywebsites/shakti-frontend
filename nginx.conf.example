@@ -1,0 +1,61 @@
+# Example Nginx configuration for Shakti Corporation production hosting
+# Copy to /etc/nginx/sites-available/shakti-corporation and adjust domain/paths.
+
+server {
+    listen 80;
+    server_name example.com www.example.com;
+
+    root /var/www/shakti-corporation/dist;
+    index index.html;
+
+    # Backend Django REST API & Admin proxy
+    location /api/ {
+        proxy_pass http://unix:/run/gunicorn-shakti.sock;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /admin/ {
+        proxy_pass http://unix:/run/gunicorn-shakti.sock;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Django static & media uploads
+    location /static/ {
+        alias /var/www/shakti-corporation/backend/staticfiles/;
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location /media/ {
+        alias /var/www/shakti-corporation/backend/media/;
+        expires 30d;
+    }
+
+    # Cache immutable Vite hashed assets & 3D model/HDR textures
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location ~* \.(glb|hdr)$ {
+        expires 30d;
+        add_header Cache-Control "public, max-age=2592000, stale-while-revalidate=86400";
+    }
+
+    # Never cache index.html so new releases deploy cleanly
+    location = /index.html {
+        add_header Cache-Control "public, max-age=0, must-revalidate";
+    }
+
+    # React Router SPA fallback: supports direct URL access & refresh on
+    # /about, /projects, /projects/:slug, and /contact
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
